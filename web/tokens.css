@@ -1,0 +1,150 @@
+/* Armature AI Labs Design Tokens — Dark-first with Light theme toggle */
+
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./vendor/fonts/instrument-serif-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./vendor/fonts/instrument-serif-latin-400-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./vendor/fonts/SpaceGrotesk-Medium.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./vendor/fonts/SpaceMono-Regular.ttf') format('truetype');
+}
+
+@font-face {
+  font-family: 'Space Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./vendor/fonts/SpaceMono-Bold.ttf') format('truetype');
+}
+
+:root {
+  color-scheme: dark;
+  --paper: #111110;
+  --paper-deep: #090d13;
+  --panel: #171716;
+  --panel-2: #222220;
+  --panel-elevated: #282825;
+  --ink: #f2e6cc;
+  --ink-bright: #f6f6f2;
+  --fg: #f2e6cc;
+  --fg-2: #c3c3bb;
+  --fg-3: #adada5;
+  --hair: rgb(255 255 245 / 18%);
+  --hair-strong: rgb(255 255 245 / 38%);
+  --hair-subtle: rgb(255 255 245 / 9%);
+  --accent: #e0703a;
+  --accent-soft: rgb(224 112 58 / 16%);
+  --saffron: #e89a2c;
+  --saffron-soft: #f2bd83;
+  --ok: #9bc28a;
+  --ok-soft: rgb(155 194 138 / 14%);
+  --warn: #e89a2c;
+  --warn-soft: rgb(232 154 44 / 14%);
+  --danger: #ed927c;
+  --danger-soft: rgb(237 146 124 / 15%);
+  --estop-bg: #b23c1e;
+  --on-accent: #111110;
+  --on-status: #111110;
+  --side-l: #E0703A; --on-side-l: #111110;
+  --side-r: #86A9D9; --on-side-r: #111110;
+  --side-h: #EDE6D6; --on-side-h: #111110;
+  --estop-ink: #f6f6f2;
+  --radius: 2px;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Compatibility aliases for existing Studio components */
+  --bg: var(--paper);
+  --card: var(--panel);
+  --card-2: var(--panel-2);
+  --line: var(--hair);
+  --line-2: var(--hair-strong);
+  --text: var(--ink);
+  --muted: var(--fg-2);
+  --muted-2: var(--fg-3);
+  --brand: var(--accent);
+  --green: var(--ok);
+  --amber: var(--saffron);
+  --red: var(--danger);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --paper: #ffffff;
+  --paper-deep: #f2f2ef;
+  --panel: #ffffff;
+  --panel-2: #f5f5f3;
+  --panel-elevated: #ecece8;
+  --ink: #111110;
+  --ink-bright: #111110;
+  --fg: #111110;
+  --fg-2: #575753;
+  --fg-3: #6b6862;
+  --hair: rgb(17 17 16 / 17%);
+  --hair-strong: rgb(17 17 16 / 35%);
+  --hair-subtle: rgb(17 17 16 / 8%);
+  --accent: #b4501f;
+  --accent-soft: rgb(180 80 31 / 12%);
+  --saffron: #b97516;
+  --saffron-soft: #d99b42;
+  --ok: #3f5430;
+  --ok-soft: rgb(63 84 48 / 12%);
+  --warn: #8a5410;
+  --warn-soft: rgb(185 117 22 / 12%);
+  --danger: #a63c20;
+  --danger-soft: rgb(196 74 42 / 12%);
+  --estop-bg: #b23c1e;
+  --on-accent: #ffffff;
+  --on-status: #ffffff;
+  --side-l: #B4501F; --on-side-l: #ffffff;
+  --side-r: #3D6AA8; --on-side-r: #ffffff;
+  --side-h: #6D6A63; --on-side-h: #ffffff;
+  --estop-ink: #ffffff;
+}
+
+@keyframes arm-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.arm-mark-spin {
+  animation: arm-spin 9s linear infinite;
+}
+
+.arm-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+
+.arm-serif {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}

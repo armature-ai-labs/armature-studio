@@ -1,0 +1,30 @@
+/* Gamepad page: motion recorder, voice & music. All colours from tokens.css (was a hardcoded white panel). */
+.pd-motion { margin: 18px 0; padding: 16px; border: 1px solid var(--hair); border-radius: var(--radius); background: var(--panel-2); color: var(--text); min-width: 0; }
+.motion-heading { display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; margin-bottom: 10px; }
+.motion-heading h4 { font-size: 15px; margin: 0; color: var(--text); }
+.motion-heading small { color: var(--text-2); }
+.motion-state { font: 11px var(--font-mono); background: var(--hair-subtle); color: var(--text-2); border: 1px solid var(--hair); border-radius: 999px; padding: 4px 10px; }
+.motion-state.is-recording { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+.motion-toolbar { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.pd-motion button { white-space: normal; min-height: 38px; max-width: 100%; }
+.pd-motion .btn-primary { border: 1px solid var(--text); background: var(--text); color: var(--paper); border-radius: var(--radius); padding: 8px 14px; font-weight: 600; }
+.pd-motion .btn-primary:disabled { background: var(--hair-subtle); border-color: var(--hair); color: var(--text-2); }
+.motion-stop { color: var(--danger); border: 1px solid var(--danger); background: var(--danger-soft); border-radius: var(--radius); padding: 8px 12px; }
+.motion-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; font-size: 12px; }
+.motion-progress progress { flex: 1 1 130px; width: 100%; min-width: 0; height: 8px; accent-color: var(--accent); }
+.motion-progress .num { flex: 0 1 auto; }
+.pd-motion label { display: grid; gap: 6px; font: 11px var(--font-mono); letter-spacing: .02em; color: var(--text-2); min-width: 0; }
+.pd-motion input, .pd-motion select { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; padding: 9px 10px; min-height: 38px; border-radius: var(--radius); border: 1px solid var(--hair-strong); background: var(--paper); color: var(--text); font: inherit; font-size: 14px; }
+.pd-motion input:focus, .pd-motion select:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.motion-save, .motion-edit { margin: 12px 0; padding: 12px; background: var(--panel); border: 1px solid var(--hair); border-radius: var(--radius); }
+.motion-save p, .motion-edit p { margin-top: 0; font-size: 13px; overflow-wrap: anywhere; }
+.motion-library { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.motion-repeat { flex: 0 1 92px; }
+.motion-clip-name { font-size: 13px; overflow-wrap: anywhere; margin: 10px 0 6px; }
+.motion-clip-name small { color: var(--text-2); }
+.motion-error { background: var(--danger-soft); border-left: 3px solid var(--danger); padding: 9px 10px; font-size: 13px; color: var(--text); overflow-wrap: anywhere; }
+.motion-library-warning { background: var(--warn-soft); border-left: 3px solid var(--warn); padding: 9px 10px; border-radius: var(--radius); color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
+.motion-note { line-height: 1.65; margin-bottom: 0; color: var(--text-2); }
+.motion-result { overflow-wrap: anywhere; }
+.motion-posture { padding: 9px 10px; border-radius: var(--radius); background: var(--hair-subtle); border-left: 3px solid var(--ok); color: var(--text); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+@media (max-width: 420px) { .pd-motion { padding: 12px; } .motion-toolbar { gap: 7px; } .pd-motion button { flex: 1 1 auto; } }

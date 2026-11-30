@@ -1,0 +1,143 @@
+/* Actions page. Every colour comes from tokens.css so dark and light themes both work.
+   Brand: ink/bone surfaces, Signal orange for highlights only, Instrument Serif Italic
+   display, Space Mono labels. Rewritten 2026-11-27 (was hardcoded to an old white theme). */
+.ac-page {
+  --ac-card: var(--panel);
+  --ac-raise: var(--panel-2);
+  --ac-edge: var(--hair);
+  --ac-on-accent: #111110;
+  --ac-warn-ink: var(--warn);
+  display: flex; flex-direction: column; gap: 16px; min-width: 0; padding-top: 8px;
+}
+:root[data-theme="light"] .ac-page { --ac-on-accent: #ffffff; --ac-warn-ink: #8a5410; }
+
+.ac-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; }
+.ac-head h1 { margin: 0; font-family: var(--font-serif); font-style: italic; font-weight: 400; font-size: 34px; line-height: 1.15; color: var(--text); }
+.ac-head p { margin: 4px 0 0; color: var(--text-2); font-size: 14px; }
+.ac-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* Buttons */
+.ac-btn { border: 1px solid var(--hair-strong); background: transparent; color: var(--text); padding: 0 16px; min-height: 38px; border-radius: var(--radius);
+  font: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: background-color .18s ease, border-color .18s ease; }
+.ac-btn:hover:enabled, a.ac-btn:hover { background: var(--hair-subtle); border-color: var(--text-2); color: var(--text); }
+.ac-btn.blue { background: var(--accent); border-color: var(--accent); color: var(--ac-on-accent); font-weight: 600; }
+.ac-btn.blue:hover:enabled { background: var(--accent); border-color: var(--text); filter: brightness(1.08); }
+.ac-btn.danger { color: var(--danger); background: var(--danger-soft); border-color: var(--danger); }
+.ac-btn.ghost { background: transparent; border-color: var(--hair-strong); color: var(--text); }
+.ac-btn.ghost:hover:enabled { background: var(--hair-subtle); }
+.ac-btn.ghost.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.ac-btn:disabled, .ac-btn.blue:disabled, .ac-btn.ghost:disabled { opacity: 1; cursor: default; filter: none;
+  background: var(--hair-subtle); border-color: var(--hair); color: var(--text-2); }  /* readable, not faded */
+
+/* Notices */
+.ac-note { padding: 10px 14px; border-radius: var(--radius); font-size: 13px; line-height: 1.6; border: 1px solid transparent; border-left-width: 3px; overflow-wrap: anywhere; color: var(--text); }
+.ac-note.bad { background: var(--danger-soft); border-color: var(--danger); }
+.ac-note.warn { background: var(--warn-soft); border-color: var(--warn); }
+.ac-note.ok { background: var(--ok-soft); border-color: var(--ok); }
+.ac-note.progress { background: var(--hair-subtle); border-color: var(--hair-strong); }
+
+.ac-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr); gap: 14px; align-items: stretch; }
+
+/* Stage (selected action) */
+.ac-stage { position: relative; display: flex; flex-direction: column; min-height: 0; border-radius: var(--radius); padding: 18px; color: var(--text);
+  overflow: hidden; background: var(--ac-raise); border: 1px solid var(--ac-edge); }
+.ac-stage-top h2 { margin: 0; font-family: var(--font-serif); font-style: italic; font-size: 28px; font-weight: 400; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.ac-stage-top h2 span { font: 12px var(--font-mono); font-style: normal; color: var(--text-2); }
+.ac-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.ac-tag { font: 11px/22px var(--font-mono); padding: 0 9px; border-radius: var(--radius); background: var(--hair-subtle); color: var(--text-2); border: 1px solid var(--ac-edge); }
+.ac-tag.warn { background: var(--warn-soft); color: var(--ac-warn-ink); border-color: transparent; }
+.ac-tag.key { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.ac-tag.bad { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.ac-stage-acts { margin-top: 12px; }
+.ac-stage-pic { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-height: 200px; padding: 4px 0; }
+.ac-stage-img { width: min(280px, 66%); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 14px 16px rgb(0 0 0 / 35%)); }
+.ac-stage-img.ac-none { display: flex; align-items: center; justify-content: center; color: var(--fg-3); filter: none; }
+.ac-stage-img.ac-none svg { width: 45%; }
+.swap0, .swap1 { animation: ac-swap .4s cubic-bezier(.2,.8,.2,1); }
+.swap1 { animation-name: ac-swap2; }
+@keyframes ac-swap { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes ac-swap2 { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* Play dock */
+.ac-dock { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; border-radius: var(--radius); background: var(--ac-card); border: 1px solid var(--ac-edge); }
+.ac-play { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--ink); display: flex; align-items: center; justify-content: center; cursor: pointer;
+  transition: transform .2s cubic-bezier(.2,1.3,.3,1); }
+.ac-play svg path { fill: var(--paper); }
+.ac-play:hover:enabled { transform: scale(1.07); }
+.ac-play:active:enabled { transform: scale(.94); }
+.ac-play:disabled { opacity: .4; cursor: default; }
+.ac-dock-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ac-dock-text strong { font-size: 14px; color: var(--text); }
+.ac-dock-text span { font-size: 12px; color: var(--text-2); line-height: 1.5; }
+
+/* Install / edit form */
+.ac-install { background: var(--ac-card); color: var(--text); border: 1px solid var(--ac-edge); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.ac-install strong { font-size: 15px; }
+.ac-install details { font-size: 12px; color: var(--text-2); }
+.ac-install summary { cursor: pointer; color: var(--link); width: fit-content; }
+.ac-install details p { margin: 8px 0 0; line-height: 1.6; }
+.ac-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
+.ac-fields label { display: flex; flex-direction: column; gap: 5px; font: 11px var(--font-mono); letter-spacing: .02em; color: var(--text-2); min-width: 0; }
+.ac-fields input { min-height: 38px; padding: 7px 10px; border: 1px solid var(--hair-strong); border-radius: var(--radius); background: var(--paper); font: inherit; font-size: 14px; color: var(--text); min-width: 0; }
+.ac-fields input:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.ac-fields label.ac-check { flex-direction: row; align-items: center; color: var(--text); font: 13px var(--font-sans); align-self: end; min-height: 38px; }
+.ac-fields label.ac-check input { min-height: 0; accent-color: var(--accent); }
+.ac-bad { margin: 0; color: var(--danger); font-size: 13px; }
+.ac-dim { color: var(--text-2); }
+
+/* My Actions list */
+.ac-list { background: var(--ac-card); border: 1px solid var(--ac-edge); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--text); }
+.ac-list-head { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px 6px; }
+.ac-list-head h2 { margin: 0; font-size: 16px; color: var(--text); }
+.ac-list-head span { font: 11px var(--font-mono); color: var(--text-2); }
+.ac-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 5px 10px; border-radius: var(--radius); border: 1px solid transparent; background: transparent;
+  font: inherit; color: var(--text); cursor: pointer; transition: background-color .18s ease; }
+.ac-item:hover { background: var(--hair-subtle); }
+.ac-item.sel { border-color: var(--accent); background: var(--accent-soft); }
+.ac-thumb { flex: none; width: 46px; height: 46px; border-radius: var(--radius); background: var(--ac-raise); object-fit: contain; }
+.ac-thumb.ac-none { display: flex; align-items: center; justify-content: center; color: var(--fg-3); }
+.ac-thumb.ac-none svg { width: 70%; }
+.ac-item-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ac-item-name { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px; color: var(--text); }
+.ac-item-name em { font: 700 10px var(--font-mono); font-style: normal; padding: 0 5px; border-radius: var(--radius); background: var(--accent); color: var(--ac-on-accent); }
+.ac-item-sub { font: 11px var(--font-mono); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-cap { flex: none; min-width: 26px; padding: 0 8px; height: 22px; border-radius: 11px; background: var(--ink); color: var(--paper); font: 700 11px var(--font-mono);
+  display: inline-flex; align-items: center; justify-content: center; }
+.ac-pill { flex: none; font: 11px var(--font-mono); padding: 2px 8px; border-radius: 999px; background: var(--hair-subtle); color: var(--text-2); border: 1px solid var(--ac-edge); white-space: nowrap; }
+.ac-pill.warn { background: var(--warn-soft); color: var(--ac-warn-ink); border-color: transparent; }
+.ac-pill.bad { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
+.ac-add { margin-top: 4px; padding: 14px; border-radius: var(--radius); border: 1px dashed var(--hair-strong); background: transparent; font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.ac-add:hover:enabled { background: var(--hair-subtle); color: var(--text); }
+.ac-add:disabled { cursor: default; border-color: var(--hair); }
+
+/* Gamepad bindings + more */
+.ac-keys, .ac-more { background: var(--ac-card); border: 1px solid var(--ac-edge); border-radius: var(--radius); padding: 18px; color: var(--text); }
+.ac-keys-head { display: flex; justify-content: space-between; align-items: start; gap: 12px; flex-wrap: wrap; }
+.ac-keys h2, .ac-more h2 { margin: 0; font-size: 16px; color: var(--text); }
+.ac-keys p, .ac-more p { margin: 4px 0 0; font-size: 13px; color: var(--text-2); }
+.ac-keycaps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.ac-keycap { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 8px; border-radius: var(--radius); border: 1px solid var(--ac-edge); background: var(--ac-raise); font: inherit;
+  color: var(--text); cursor: pointer; transition: transform .2s cubic-bezier(.2,1.3,.3,1), border-color .2s ease; }
+.ac-keycap:hover:enabled { transform: translateY(-3px); border-color: var(--hair-strong); }
+.ac-keycap:disabled { cursor: default; border-style: dashed; }
+.ac-keycap:disabled .what { color: var(--text-2); font-weight: 500; }
+.ac-keycap .cap { min-width: 38px; height: 38px; padding: 0 6px; border-radius: 19px; background: var(--ink); color: var(--paper); font: 700 12px var(--font-mono);
+  display: flex; align-items: center; justify-content: center; }
+.ac-keycap .what { font-size: 13px; font-weight: 600; text-align: center; overflow-wrap: anywhere; color: var(--text); }
+.ac-keycap.listen { border-color: var(--accent); }
+.ac-keycap.listen .cap { background: var(--accent); color: var(--ac-on-accent); animation: ac-ring 1.1s ease-out infinite; }
+@keyframes ac-ring { 0% { box-shadow: 0 0 0 0 rgb(224 112 58 / 55%); } 100% { box-shadow: 0 0 0 14px rgb(224 112 58 / 0%); } }
+.ac-more { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ac-confirm { margin: 0; }
+.ac-page button:focus-visible, .ac-page a:focus-visible, .ac-page summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .ac-grid { grid-template-columns: minmax(0, 1fr); }
+  .ac-stage { min-height: 0; }
+  .ac-keycaps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-keycap.listen .cap, .swap0, .swap1 { animation: none; }
+  .ac-play, .ac-keycap { transition: none; }
+}

@@ -1,0 +1,2 @@
+# Bundled pure-Python dependencies for Studio (matching Debian 13 / Python 3.13).
+# Source: py3-none-any wheels from pypi.org; licenses are included in *.dist-info.

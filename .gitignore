@@ -1,0 +1,9 @@
+logs/
+logs-dev/
+state/
+state-dev/
+_testlogs/
+__pycache__/
+*.pyc
+.deployed/
+.DS_Store
