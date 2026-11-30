@@ -158,7 +158,7 @@ function App() {
   const age = stAt ? now - stAt : Infinity;
   const [nick, setNick] = useState(nickStored());
   const label = hello?.duck?.label;
-  const name = nick || (label && !hostish(label) ? label : 'Microduck');
+  const name = nick || (label && !hostish(label) ? label : 'Armature Duck');
   const rename = useCallback((v) => {
     const clean = String(v || '').trim().slice(0, 12);
     setNick(clean);
@@ -175,7 +175,7 @@ function App() {
   }, [estopBusy, say]);
 
   if (phase === 'boot') {
-    return html`<div class="m-app"><div class="m-empty">Connecting to Microduck…</div></div>`;
+    return html`<div class="m-app"><div class="m-empty">Connecting to your duck…</div></div>`;
   }
   if (phase === 'login') {
     return html`<div class="m-app"><${Login} onDone=${() => { setPhase('ready'); }} /></div>`;

@@ -1,5 +1,5 @@
 import { ShutdownButton } from './shutdown-button.js';
-// Microduck Studio frontend. No build step: Preact + htm (vendor/preact-htm.module.js) run directly in the browser.
+// Armature Studio frontend (based on Microduck Studio). No build step: Preact + htm (vendor/preact-htm.module.js) run directly in the browser.
 //
 // Two channels to the Studio backend:
 // - HTTP: /api/session, /api/login, /api/logout, /api/password, /api/logs, /api/diag;
@@ -254,7 +254,7 @@ function TopBar({ duck, st, live, age, open, hideEStop, imu }) {
     <${ShutdownButton} api=${api} />
     <div class="duckid">
       <span class="dot" style=${{ background: duck?.color || 'var(--accent)' }}></span>
-      <span class="name" title=${addrTitle}>${duck?.label || 'Microduck'}</span>
+      <span class="name" title=${addrTitle}>${duck?.label || 'Armature Duck'}</span>
       ${st?.servo_session ? html`<span class="sv-badge">Servo Tuning</span>` : null}
       <span class="meta num">${live ? '' : `${Math.round(age / 1000)}s ago · `}${modeText}${typeof pct === 'number' ? ` · ${Math.round(pct)}%` : ''}</span>
     </div>
@@ -694,7 +694,7 @@ function Todo({ st, live }) {
 }
 
 function Overview({ st, live, age, diagnosticElapsed, duck, pd, onSame, tune, sensorsActive, sv, imu, connectionLive, svElapsed, imuElapsed }) {
-  const short = duck?.short || 'Microduck';
+  const short = duck?.short || 'Armature Duck';
   const name = /[A-Za-z0-9]$/.test(short) ? short + ' ' : short;
   return html`<div class="overview">
     ${sensorsActive ? html`<${UpdateNotice} api=${api} />` : null}
@@ -825,9 +825,9 @@ function Nav({ route, padInView, onSame, theme, onToggleTheme }) {
   const cur = navCur(route, padInView);
   const a = (href, r, text) => html`<a href=${href} aria-current=${cur(r)} onClick=${(e) => onSame(e, href)}>${text}</a>`;
   return html`<nav class="nav" aria-label="Primary navigation">
-    <div class="nav-logo" title="Armature × Microduck Studio">
+    <div class="nav-logo" title="Armature Studio">
       <${ArmatureMark} size=${22} />
-      <span class="nav-brand">Armature <span class="nav-sep">×</span> Studio</span>
+      <span class="nav-brand">Armature Studio</span>
     </div>
     ${a('#/', '/', 'Overview')}
     ${a('#/pad', '/pad', 'Gamepad')}
@@ -978,7 +978,7 @@ function Main({ duck }) {
     link=${link} live=${live} age=${age} diagnosticElapsed=${now - (st?.imu?.diagnostic ? stAt : imuAt)} pd=${pd} />`;
   else page = html`<${Later} what="Page" />`;
 
-  document.title = `${duck?.label || 'Microduck'} · Armature Studio`;
+  document.title = `${duck?.label || 'Armature Duck'} · Armature Studio`;
   return html`<div class="shell">
     <${Nav} route=${route} padInView=${padInView} onSame=${onSame} theme=${theme} onToggleTheme=${toggleTheme} />
     <main class="main">
@@ -1007,7 +1007,7 @@ function Login({ onDone, duck, noPassword }) {
   return html`<form class="login board" onSubmit=${submit} autocomplete="on">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
       <${ArmatureMark} size=${26} />
-      <h1 style="margin:0">${duck?.label || 'Armature × Microduck Studio'}</h1>
+      <h1 style="margin:0">${duck?.label || 'Armature Studio'}</h1>
     </div>
     <input type="text" name="username" autocomplete="username" value="admin" hidden readOnly />
     <label>Admin Password
@@ -1029,7 +1029,7 @@ function App() {
     .catch(() => { setDown(true); setTimeout(load, 2000); });
   useEffect(() => { applyTheme(getTheme()); applyStage(loadStage()); load(); }, []);
   if (sess === undefined) {
-    return down ? html`<div class="login board"><h1>Armature × Microduck Studio</h1><p>Cannot reach Studio on robot, retrying…</p></div>` : null;
+    return down ? html`<div class="login board"><h1>Armature Studio</h1><p>Cannot reach Studio on robot, retrying…</p></div>` : null;
   }
   if (!sess) return html`<${Login} onDone=${load} duck=${null} noPassword=${noPw} />`;
   return html`<${Main} duck=${sess.duck} />`;

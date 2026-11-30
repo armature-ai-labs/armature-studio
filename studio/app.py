@@ -1803,7 +1803,7 @@ def _run(cmd, timeout=5):
 def _diag_zip(log, snap, raw):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("README.txt", "Armature x Microduck Studio Diagnostics Bundle\n\n"
+        z.writestr("README.txt", "Armature Studio Diagnostics Bundle\n\n"
                    "Contents: last 2 days of Studio logs, current state, raw robotd payloads, versions, and robotd/padd journals.\n"
                    "Note: contains duck serial number and LAN IP. Remove system.txt and robotd-raw.json before sharing publicly.\n")
         for p in log.files(days=2):

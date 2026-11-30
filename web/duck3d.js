@@ -1,4 +1,4 @@
-// 3D Engineering Studio for Armature x Microduck.
+// 3D engineering view for Armature Studio.
 // Official CAD mesh (model/NOTICE.md) with dirty-flag rendering, calibration grid,
 // X-Ray shell, thermal/torque servo overlay, CoM plumb-line, gravity gizmo, and ghost pose.
 import * as THREE from './vendor/three/three.module.js';

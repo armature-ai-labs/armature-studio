@@ -43,7 +43,7 @@ export function MorePage({ hello, st, conn, say, nick, rename, theme, onThemeCha
     e.preventDefault();
     rename(draft);
     setDraft('');
-    say(draft.trim() ? `Renamed to "${draft.trim()}"` : 'Reset name to "Microduck"');
+    say(draft.trim() ? `Renamed to "${draft.trim()}"` : 'Reset name to "Armature Duck"');
   };
 
   const net = st?.net;
@@ -108,7 +108,7 @@ export function MorePage({ hello, st, conn, say, nick, rename, theme, onThemeCha
     <div class="m-card m-pad">
       <div class="m-sub">Current name: "${nick}" (stored locally on this phone).</div>
       <form class="m-type" onSubmit=${saveName}>
-        <input placeholder="New name (blank resets to Microduck)" value=${draft} maxlength="12"
+        <input placeholder="New name (blank resets to Armature Duck)" value=${draft} maxlength="12"
           onInput=${(e) => setDraft(e.currentTarget.value)} />
         <button class="m-btn primary" type="submit">Save</button>
       </form>

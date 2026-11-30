@@ -31,7 +31,7 @@ def default_state_dir():
 
 
 def parse(argv=None):
-    ap = argparse.ArgumentParser(prog="studio", description="Armature x Microduck Studio")
+    ap = argparse.ArgumentParser(prog="studio", description="Armature Studio")
     ap.add_argument("cmd", nargs="?", default="serve", choices=["serve", "set-password"])
     ap.add_argument("--listen", default=None, help="Listen host:port (default 0.0.0.0:8000 on duck; 127.0.0.1:18080 in bench mode)")
     ap.add_argument("--tls-cert", default=None,
