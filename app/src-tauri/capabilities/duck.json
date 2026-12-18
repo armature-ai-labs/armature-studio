@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "duck",
+  "description": "Pages served by a duck get one native command: STOP ALL. Nothing else.",
+  "windows": ["duck-*"],
+  "remote": { "urls": ["http://*:8000/*"] },
+  "permissions": ["allow-stop-all"]
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Studio's own pages (the boot screen and the local service on 127.0.0.1) may stop everything and open duck windows.",
+  "windows": ["main"],
+  "local": true,
+  "remote": { "urls": ["http://127.0.0.1:*/*"] },
+  "permissions": ["core:default", "allow-stop-all", "allow-open-duck"]
+}
