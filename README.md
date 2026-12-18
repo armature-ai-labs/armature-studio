@@ -1,56 +1,68 @@
 # Armature Studio
 
-Web engineering console for the **Armature Duck 2.0** (IndieDuck) bipedal robot by [Armature AI Labs](https://github.com/armature-ai-labs).
-It runs on the robot's Radxa ZERO 3W and is used from any browser on the same network: servo setup and calibration,
-IMU orientation, gamepad pairing and mapping, camera and ToF depth views, actions, models, logs, Wi-Fi and updates.
+One desktop app for every robot and arm at [Armature AI Labs](https://github.com/armature-ai-labs): get started,
+calibrate, operate, debug and read the logs of the microDuck, SO-101 arms, the AgileX Piper with the 7-DOF leader,
+Hiwonder SO-101 arms, and more as they arrive (SO-102, I2RT YAM).
 
-Based on Microduck Studio from [microduck-replica](https://github.com/fanhao375/microduck-replica). See [NOTICE.md](NOTICE.md) for credits and licences.
+**Status: Phase 1.** The app shell, the local service, STOP ALL, the microDuck connection and signed releases.
+Arms arrive in the next builds. Plan: [docs/architecture.md](docs/architecture.md).
 
-## Hardware recognition check
+## Download
 
-Check that the duck sees all its electronics (15 servos, bus IMU, battery, ToF, camera, gamepad) before and during wiring:
-```bash
-tools/hwcheck-remote.sh radxa@duck-c4ef.local
+From [Releases](https://github.com/armature-ai-labs/armature-studio/releases): the `.dmg` for a Mac with Apple chip,
+`.msi` or `-setup.exe` for Windows, `.AppImage` or `.deb` for Linux. The Mac app is signed and notarised, so it
+opens normally.
+
+## Safety
+
+- **STOP ALL** (the red button, Esc unless a dialog is open, or Armature Studio › STOP ALL, Cmd/Ctrl+.) stops
+  everything at once: torque off on every arm (arms fall under their own weight, the Piper too) and the E-STOP in
+  every open microDuck window. It stays on until you reset it, and nothing can move while it is on.
+- Connecting never moves anything. Only a control that says it moves something does.
+- Other computers on the network can watch Studio but never control it. Commands must come from Studio's own
+  window, or carry the app's secret token.
+
+## How it fits together
+
 ```
-Read-only: no torque, no motion, no register writes. Details and a part-by-part bring-up order: [docs/HARDWARE_CHECK.md](docs/HARDWARE_CHECK.md).
-
-## Run
-
-On the robot the Studio is installed by the firmware image ([Armature-Duck-2.0-Firmware](https://github.com/armature-ai-labs/Armature-Duck-2.0-Firmware)) and served at `http://<duck>:8000/`.
-
-Local development against the fake robot daemons:
-```bash
-python3 -I dev/fake_robotd.py --fixture tests/fixtures/now-20261018.jsonl
-python3 -I run.py --robotd tcp:127.0.0.1:17001 --configd tcp:127.0.0.1:17002
-```
-
-## Deploy changes to a duck
-
-- Single web files, with backup, drift check and rollback (no root needed):
-  `DUCK=radxa@duck-c4ef.local tools/gate_deploy.sh <name> web/styles.css`
-  and `tools/gate_deploy.sh --rollback <name>`.
-- Full install: the `armature-studio-*-update.tar.gz` packages on the firmware repo's releases.
-
-## Tests
-
-```bash
-python3 -I run_tests.py                      # full suite (Python)
-node tests/duck3d_unit.mjs                   # JS unit tests, one file each
+Armature Studio.app (Tauri)
+├── main window ── http://127.0.0.1:<port>/  ←  local service (Python, aiohttp), drives USB/CAN arms
+│                                               STOP ALL latch, device list, nicknames, one log
+└── one window per microDuck ── http://<duck>:8000/   (the duck's own Studio: setup, IMU, gamepad, chat)
 ```
 
-## Layout
+- `app/`: the Tauri shell (Rust). Starts the service, opens duck windows, runs STOP ALL across all of them.
+- `service/`: the local service (`python -m armature_service`). Bundled as a signed folder build.
+- `ui/`: the app's screens (Preact + htm, no build step), served by the service.
+- The microDuck's Studio lives in [Armature-Duck-2.0](https://github.com/armature-ai-labs/Armature-Duck-2.0)
+  (`software/studio`) and runs on the duck. It works in a browser too.
 
-- `studio/`: backend (Starlette + asyncio): servo bus sessions, IMU and joint calibration, gamepad, updates, maintenance.
-- `web/`: frontend (vendored Preact/htm and three.js, no CDN). Theme tokens in `web/tokens.css`.
-- `deploy/`: systemd unit, root helpers, install scripts.
-- `dev/`: fake robotd/configd and tools for offline development.
-- `tools/`: Armature tools: `hwcheck.py`, `hwcheck-remote.sh`, `gate_deploy.sh`.
-- `docs/`: hardware check guide, v2.0.1 bug list, upstream README.
+## Develop
 
-## Changelog
+```bash
+# The service and the screens, in your browser (cameras work here):
+cd service && pip install -r requirements.txt && python -m armature_service --port 8770 --open
 
-- **v2.0.1** (2026-11): brand alignment and contrast fixes on every page, Servos page and mobile tab bar fixes,
-  ToF/duck 3D improvements, hardware recognition check. See [docs/BUGLIST-v2.0.1.md](docs/BUGLIST-v2.0.1.md).
-- **v2.0.0**: Armature Studio dark interface on Microduck Studio.
+# The desktop app (starts the service from source):
+cd app && npm ci && npx tauri dev
 
-Code is Apache-2.0. The 3D duck model in `web/model/` is CC BY-NC-SA 4.0 (non-commercial). See [NOTICE.md](NOTICE.md).
+# Tests
+cd service && python -m unittest discover -s tests
+bash scripts/build_service.sh          # folder build + smoke test
+```
+
+## Releasing
+
+Push a tag `vX.Y.Z` that matches `app/src-tauri/tauri.conf.json` and `service/armature_service/__init__.py`, or
+run **Actions → Release**. The Mac build is signed with the team's Developer ID, notarised and stapled; the job
+fails unless Apple answers "Accepted". It needs seven repository secrets, which you set yourself from a Mac with the
+certificate in its keychain (each script asks with hidden input):
+
+```bash
+scripts/set-apple-secrets.sh "$HOME/Downloads/Armature Lab/.geas-signing"
+scripts/set-apple-api-key.sh ~/Downloads/AuthKey_<KEYID>.p8
+```
+
+## Licence
+
+Apache-2.0 (`LICENSE`). Fonts and vendored libraries: see `NOTICE.md`.

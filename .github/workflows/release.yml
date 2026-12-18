@@ -1,0 +1,218 @@
+name: Release
+
+# Builds Armature Studio for macOS (Apple silicon), Windows and Linux and attaches the installers to a GitHub
+# release. Push a tag vX.Y.Z whose version matches app/src-tauri/tauri.conf.json, or run it from the Actions tab.
+#
+# macOS: the bundled service is built as a folder and every binary in it is signed (hardened runtime, secure
+# timestamp); the app is signed with the team's Developer ID, notarised with an App Store Connect API key and
+# stapled, and so is the .dmg. The job fails unless Apple answers "Accepted" and Gatekeeper reports a notarised
+# Developer ID for both the .app and the .dmg. Secrets (set with scripts/set-apple-secrets.sh and
+# scripts/set-apple-api-key.sh, run on a Mac):
+#   APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_TEAM_ID,
+#   APPLE_API_KEY_P8, APPLE_API_KEY_ID, APPLE_API_ISSUER
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create or update (its version must match tauri.conf.json)"
+        required: true
+        default: "v0.2.0"
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    name: create the release
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Tag version matches the app
+        run: |
+          app=$(python3 -c "import json;print(json.load(open('app/src-tauri/tauri.conf.json'))['version'])")
+          svc=$(python3 -c "import re;print(re.search(r'VERSION = \"(.+)\"', open('service/armature_service/__init__.py').read()).group(1))")
+          [ "${TAG#v}" = "$app" ] || { echo "::error::tag $TAG does not match tauri.conf.json version $app"; exit 1; }
+          [ "$svc" = "$app" ] || { echo "::error::service version $svc differs from the app's $app"; exit 1; }
+          echo "version=$app" >> "$GITHUB_OUTPUT"
+      - name: Create the release if it does not exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 && exit 0
+          cat > notes.md <<'NOTES'
+          Armature Studio: one app for every robot and arm.
+
+          Download the file for your computer below:
+          - Mac with Apple chip (M1 and later): the `aarch64.dmg`
+          - Windows: the `.msi` or `-setup.exe`
+          - Linux: the `.AppImage` or `.deb`
+
+          The Mac app is signed with Armature's Developer ID and notarised by Apple, so it opens normally.
+          Windows builds are not code-signed yet: choose More info, then Run anyway.
+          NOTES
+          gh release create "$TAG" --target "${GITHUB_SHA}" --title "Armature Studio $TAG" --notes-file notes.md --prerelease
+
+  macos:
+    name: macOS (Apple silicon), signed and notarised
+    needs: release
+    runs-on: macos-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+
+      - name: Signing keychain and notary key
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          missing=""
+          for k in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_TEAM_ID \
+                   APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER; do
+            [ -n "${!k}" ] || missing="$missing $k"
+          done
+          [ -z "$missing" ] || { echo "::error::missing secrets:$missing (run scripts/set-apple-secrets.sh and scripts/set-apple-api-key.sh)"; exit 1; }
+          kc="$RUNNER_TEMP/signing.keychain-db"; kp="$(uuidgen)"
+          echo "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$kp" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kp" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$kc"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kp" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security find-identity -v -p codesigning "$kc" | grep -F "$APPLE_SIGNING_IDENTITY" > /dev/null \
+            || { echo "::error::the certificate does not contain $APPLE_SIGNING_IDENTITY"; exit 1; }
+          p8="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY_ID.p8"
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$p8"
+          { echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY"; echo "APPLE_TEAM_ID=$APPLE_TEAM_ID"
+            echo "APPLE_API_KEY=$APPLE_API_KEY_ID"; echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+            echo "APPLE_API_KEY_PATH=$p8"; } >> "$GITHUB_ENV"
+
+      - name: Build and sign the service (folder build)
+        run: bash scripts/build_service.sh
+
+      - name: Build, sign and notarise Armature Studio.app, build the .dmg
+        working-directory: app
+        run: |
+          npm ci --include=dev
+          npx tauri build --target aarch64-apple-darwin --bundles app,dmg --config src-tauri/tauri.release.conf.json
+
+      - name: Sign, notarise and staple the .dmg
+        run: |
+          b="app/src-tauri/target/aarch64-apple-darwin/release/bundle"
+          dmg=$(ls "$b"/dmg/*.dmg)
+          codesign --force --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$dmg"
+          out=$(xcrun notarytool submit "$dmg" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" \
+                --issuer "$APPLE_API_ISSUER" --wait --timeout 100m 2>&1) || true
+          echo "$out"
+          if ! grep -q "status: Accepted" <<<"$out"; then
+            id=$(sed -n 's/^ *id: //p' <<<"$out" | head -1)
+            [ -n "$id" ] && xcrun notarytool log "$id" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" || true
+            echo "::error::notarisation of the .dmg was not Accepted"; exit 1
+          fi
+          xcrun stapler staple "$dmg"
+
+      - name: Verify (Gatekeeper must see a notarised Developer ID app, and the bundled service must run)
+        run: |
+          b="app/src-tauri/target/aarch64-apple-darwin/release/bundle"
+          app="$b/macos/Armature Studio.app"; dmg=$(ls "$b"/dmg/*.dmg)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          info=$(codesign -dv --verbose=4 "$app" 2>&1); echo "$info" | grep -E "Authority|TeamIdentifier|flags|Timestamp"
+          grep -q "flags=.*runtime" <<<"$info" || { echo "::error::no hardened runtime"; exit 1; }
+          grep -q "^Timestamp=" <<<"$info" || { echo "::error::no secure timestamp"; exit 1; }
+          xcrun stapler validate "$app"
+          xcrun stapler validate "$dmg"
+          a=$(spctl -a -vv -t exec "$app" 2>&1); echo "$a"
+          grep -q "source=Notarized Developer ID" <<<"$a" || { echo "::error::Gatekeeper does not accept the app"; exit 1; }
+          d=$(spctl -a -vv -t open --context context:primary-signature "$dmg" 2>&1); echo "$d"
+          grep -q "source=Notarized Developer ID" <<<"$d" || { echo "::error::Gatekeeper does not accept the .dmg"; exit 1; }
+          "$app/Contents/Resources/armature-service/armature-service" --smoke-test --ui "$app/Contents/Resources/ui"
+
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          b="app/src-tauri/target/aarch64-apple-darwin/release/bundle"
+          v="${{ needs.release.outputs.version }}"
+          mkdir -p dist
+          cp "$b"/dmg/*.dmg dist/
+          ditto -c -k --keepParent "$b/macos/Armature Studio.app" "dist/Armature.Studio_${v}_aarch64.app.zip"
+          (cd dist && shasum -a 256 * | tee "SHA256-macos.txt")
+          gh release upload "$TAG" dist/* --clobber
+
+  others:
+    name: ${{ matrix.platform }}
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux build dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri -> target
+
+      - name: Build the service (folder build)
+        shell: bash
+        run: bash scripts/build_service.sh
+
+      - name: Install Tauri CLI
+        working-directory: app
+        run: npm ci --include=dev
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tagName: ${{ env.TAG }}
+          releaseName: "Armature Studio ${{ env.TAG }}"
+          prerelease: true
+          args: "--config src-tauri/tauri.release.conf.json"
