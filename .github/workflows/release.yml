@@ -76,9 +76,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
+      # A standalone Python (python-build-standalone), not a framework build: PyInstaller collects a framework
+      # Python with symlinks, Tauri copies resources without links, and Apple then rejects the copied framework
+      # binaries ("The signature of the binary is invalid").
+      - uses: astral-sh/setup-uv@v6
+      - name: Standalone Python 3.12
+        run: |
+          uv venv --seed --python 3.12 --python-preference only-managed "$RUNNER_TEMP/py"
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin

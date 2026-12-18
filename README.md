@@ -54,6 +54,11 @@ cd service && python -m unittest discover -s tests
 bash scripts/build_service.sh          # folder build + smoke test
 ```
 
+On macOS, build the service with a standalone Python, not a framework one (python.org, Homebrew, setup-python):
+the app bundle copies the service without its symlinks, and Apple rejects the copied framework files.
+`uv venv --seed --python 3.12 --python-preference only-managed .venv && source .venv/bin/activate` does it;
+`build_service.sh` stops with an error if the folder has symlinks.
+
 ## Releasing
 
 Push a tag `vX.Y.Z` that matches `app/src-tauri/tauri.conf.json` and `service/armature_service/__init__.py`, or

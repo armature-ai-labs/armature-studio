@@ -14,6 +14,18 @@ python -m PyInstaller --noconfirm --clean --onedir --name armature-service \
 out=service/dist/armature-service
 exe="$out/armature-service"; [ -f "$exe.exe" ] && exe="$exe.exe"
 
+if [ "$(uname)" = "Darwin" ]; then
+  # Tauri copies bundled resources without their symlinks. A framework Python (python.org, Homebrew,
+  # actions/setup-python) leaves links in Python.framework, and the copies then fail notarisation.
+  links=$(find "$out" -type l)
+  if [ -n "$links" ]; then
+    echo "::error::the service folder has symlinks, which the app bundle would turn into broken copies:"
+    echo "$links"
+    echo "Build with a standalone Python instead, e.g. uv venv --seed --python 3.12 --python-preference only-managed"
+    exit 1
+  fi
+fi
+
 if [ "$(uname)" = "Darwin" ] && [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
   echo "Signing every binary in $out"
   n=0
