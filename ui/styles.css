@@ -1,11 +1,13 @@
-/* Armature tokens (same palette and fonts as the duck's Studio) and the app layout. */
+/* Armature brand tokens (armatureailabs.com/branding: Bone ink, signal orange for highlights only, Instrument
+   Serif Italic headlines, Space Mono labels) and the app layout. */
 @font-face { font-family: 'Space Grotesk'; font-weight: 400 700; font-display: swap; src: url('vendor/fonts/SpaceGrotesk-Medium.woff2') format('woff2'); }
 @font-face { font-family: 'Space Mono'; font-display: swap; src: url('vendor/fonts/space-mono-latin-400-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Instrument Serif'; font-display: swap; src: url('vendor/fonts/instrument-serif-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Instrument Serif'; font-style: italic; font-display: swap; src: url('vendor/fonts/instrument-serif-latin-400-italic.woff2') format('woff2'); }
 :root {
   color-scheme: dark;
   --canvas: #111110; --band: #0c0c0b; --rail: #0e0e0d; --panel: #171716; --panel-2: #222220;
-  --ink: #f6f6f2; --text-2: #c3c3bb; --muted: #adada5; --rule: rgb(255 255 245 / 14%); --rule-strong: rgb(255 255 245 / 30%);
+  --ink: #ede6d6; --text-2: #c3c3bb; --muted: #adada5; --rule: rgb(255 255 245 / 14%); --rule-strong: rgb(255 255 245 / 30%);
   --accent: #e0703a; --accent-soft: rgb(224 112 58 / 14%); --bone: #ede6d6;
   --good: #a7c88e; --bad: #ed927c; --warn: #e3b66a; --danger-fill: #c44a2a; --link: #d99a50;
   --sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
@@ -33,7 +35,7 @@ button { cursor: pointer; }
 .latched { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 20px; background: rgb(196 74 42 / 18%); border-bottom: 1px solid rgb(237 146 124 / 45%); }
 .body { display: flex; flex-wrap: wrap; flex: 1 1 auto; }
 .rail { flex: 1 1 230px; max-width: 260px; min-width: 210px; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px; border-right: 1px solid var(--rule); background: var(--rail); }
-.rail .h { margin: 14px 12px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rail .h { margin: 14px 12px 4px; font: 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .rail .grp { margin: 8px 12px 2px; font-size: 12px; color: var(--muted); }
 .rail a { display: flex; gap: 10px; padding: 9px 12px; border-radius: 8px; color: var(--ink); text-decoration: none; }
 .rail a[aria-current="page"] { background: var(--panel-2); box-shadow: inset 3px 0 0 var(--accent); }
@@ -42,7 +44,7 @@ button { cursor: pointer; }
 .dot.ok { background: var(--good); } .dot.bad { background: var(--bad); } .dot.busy { background: var(--warn); }
 .two { display: flex; flex-direction: column; } .two small { font-size: 12px; color: var(--muted); }
 main { flex: 999 1 560px; min-width: 0; padding: 26px 30px; display: flex; flex-direction: column; gap: 20px; }
-h1 { margin: 0; font: 400 40px/1.05 var(--serif); }
+h1 { margin: 0; font: italic 400 40px/1.05 var(--serif); }   /* Brand: display headlines in Instrument Serif Italic */
 h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .lede { margin: 6px 0 0; color: var(--text-2); max-width: 70ch; }
 .panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
