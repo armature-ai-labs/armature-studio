@@ -16,8 +16,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+        if: runner.os != 'macOS'
         with:
           python-version: "3.12"
+      # On macOS, the same standalone Python the release uses (see release.yml), so CI catches signing-layout problems.
+      - uses: astral-sh/setup-uv@v6
+        if: runner.os == 'macOS'
+      - name: Standalone Python 3.12 (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          uv venv --seed --python 3.12 --python-preference only-managed "$RUNNER_TEMP/py"
+          echo "$RUNNER_TEMP/py/bin" >> "$GITHUB_PATH"
       - name: Tests
         working-directory: service
         run: |
