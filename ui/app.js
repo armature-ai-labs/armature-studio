@@ -1,6 +1,6 @@
 // Armature Studio: one app for every robot and arm. Preact + htm, no build step.
 // The page is served by the local service (service/armature_service) on 127.0.0.1. In the desktop app the
-// Tauri shell adds window.__TAURI__ (STOP ALL also reaches the duck windows; duck pages open in their own window).
+// Tauri shell adds window.__TAURI__: duck pages open in their own window, and each open duck can be stopped from here.
 import { html, render, useState, useEffect, useRef, useCallback } from './vendor/preact-htm.module.js';
 
 const tauri = window.__TAURI__?.core;
@@ -29,12 +29,35 @@ const Logo = ({ size = 28 }) => html`<img src="icon.svg" width=${size} height=${
 
 const time = (t) => new Date(t * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
-// ---------- STOP ALL ----------
+// ---------- Stopping ----------
+// Each device has its own Stop on its card and page. Stopping everything at once (Esc, the small "Stop all" in the top
+// bar, the app menu) is there for when several devices are connected; with nothing connected there is nothing to stop.
 async function stopAll(source) {
   if (tauri) {
     try { return await tauri.invoke('stop_all', { source }); } catch (e) { /* fall through to the service */ }
   }
   return api('/api/estop', { source });
+}
+
+// Ducks whose Studio is open in a window of this app: the ones the app can stop. Always none in a browser.
+function useOpenDucks() {
+  const [ids, setIds] = useState([]);
+  const refresh = useCallback(async () => {
+    if (!tauri) return;
+    try {
+      const next = (await tauri.invoke('open_ducks')).slice().sort();
+      setIds((cur) => (cur.join() === next.join() ? cur : next));
+    } catch { /* not in the app */ }
+  }, []);
+  useEffect(() => { refresh(); const t = setInterval(refresh, 1500); return () => clearInterval(t); }, [refresh]);
+  return [ids, refresh];
+}
+
+async function stopDuck(duck) {
+  let r;
+  try { r = await tauri.invoke('stop_duck', { id: duck.id }); } catch (e) { r = { ok: false, result: String(e) }; }
+  await api('/api/logs', { message: `E-STOP for ${duck.nickname}: ${r.result}`, level: r.ok ? 'warn' : 'error', device: duck.nickname, source: 'stop' });
+  return r;
 }
 
 function useEvents(onEvent) {
@@ -52,15 +75,15 @@ function useEvents(onEvent) {
   }, []);
 }
 
-function TopBar({ crumb, estop, live }) {
+function TopBar({ crumb, estop, live, connected }) {
   const press = () => stopAll('button');
   return html`<header class="top">
     <a class="brand" href="#/"><${Logo} /><b>Armature Studio</b></a>
     <span class="crumb">/ ${crumb}</span>
     <span class="grow"></span>
     <span class="mono muted">${live ? 'Service connected' : 'Service not answering'}</span>
-    <button type="button" class="stop" aria-pressed=${estop?.latched ? 'true' : 'false'} onClick=${press}
-      aria-label="Stop all hardware (Esc)" data-armature-id="studio.stop_all"><i></i>STOP ALL<small>Esc</small></button>
+    ${connected >= 2 || estop?.latched ? html`<button type="button" class="stopall" aria-pressed=${estop?.latched ? 'true' : 'false'} onClick=${press}
+      aria-label=${`Stop all ${connected} connected devices (Esc)`} data-armature-id="studio.stop_all"><i></i>Stop all<small>Esc</small></button>` : null}
   </header>`;
 }
 
@@ -69,8 +92,8 @@ function Latched({ estop }) {
   const reset = () => api('/api/estop/reset', {});
   const res = estop.results || [];
   return html`<div class="latched" role="alert">
-    <b>STOP ALL is on.</b>
-    <span>${res.length ? res.map((r) => `${r.name}: ${r.result}`).join(' · ') : 'No hardware was connected.'}</span>
+    <b>All hardware is stopped.</b>
+    <span>${res.map((r) => `${r.name}: ${r.result}`).join(' · ')}</span>
     <span class="grow"></span>
     <button type="button" class="btn" onClick=${reset} data-armature-id="studio.stop_all.reset">Reset when safe</button>
   </div>`;
@@ -94,7 +117,7 @@ function Rail({ route, devices }) {
 }
 
 // ---------- Pages ----------
-function Home({ devices }) {
+function Home({ devices, openIds }) {
   const ducks = devices?.ducks || [];
   return html`<main>
     <div class="row" style="align-items:flex-end">
@@ -106,7 +129,7 @@ function Home({ devices }) {
       <p class="muted" style="margin:0">Start with Add hardware. Studio finds it, checks it, and walks you through setup. Nothing moves until you press a button that says so.</p>
       <div><a class="btn primary" href="#/add">Add hardware</a></div></section>` : null}
     <div class="grid">
-      ${ducks.map((d) => html`<${DuckCard} duck=${d} />`)}
+      ${ducks.map((d) => html`<${DuckCard} duck=${d} open=${openIds.includes(d.id)} />`)}
       <section class="panel"><h2>Arms</h2>
         <p class="muted" style="margin:0">SO-101 pairs, Piper + 7-DOF and Hiwonder SO-101 arrive in the next build, with a nickname for every arm.</p></section>
     </div>
@@ -137,18 +160,27 @@ async function openDuck(duck) {
   window.open(url, '_blank', 'noopener');
 }
 
-function DuckCard({ duck }) {
+function StopDuck({ duck, open }) {
+  const [msg, setMsg] = useState(null);
+  if (!inApp || !open) return null;
+  const press = async () => { const r = await stopDuck(duck); setMsg(r.ok ? 'E-STOP sent' : r.result); };
+  return html`<span class="row" style="gap:8px">${msg ? html`<span class="mono muted" role="status">${msg}</span>` : null}
+    <button type="button" class="btn estop" onClick=${press} aria-label=${`E-STOP ${duck.nickname}`}
+      data-armature-id=${`duck.${duck.id}.estop`}><i></i>E-STOP</button></span>`;
+}
+
+function DuckCard({ duck, open }) {
   const st = useDuckStatus(duck);
   return html`<article class="panel">
     <div class="row"><div class="grow"><h2>${duck.nickname}</h2><div class="muted">microDuck · Studio runs on the duck</div></div>
       <span class="chip ${st ? (st.ok ? 'ok' : 'bad') : ''}">${st ? (st.ok ? 'Answering' : 'Not answering') : 'Checking…'}</span></div>
-    <div class="row"><span class="chip">${duck.host}</span></div>
+    <div class="row"><span class="chip">${duck.host}</span>${open ? html`<span class="chip ok">Studio open</span>` : null}</div>
     <div class="row"><span class="grow muted">${st && !st.ok ? st.why : 'Setup, calibration, chat and logs are in the duck\'s own Studio.'}</span>
-      <a class="btn primary" href=${`#/duck/${duck.id}`}>Open</a></div>
+      <${StopDuck} duck=${duck} open=${open} /><a class="btn primary" href=${`#/duck/${duck.id}`}>Open</a></div>
   </article>`;
 }
 
-function DuckPage({ id, devices }) {
+function DuckPage({ id, devices, openIds, refreshOpen }) {
   const duck = (devices?.ducks || []).find((d) => d.id === id);
   const st = useDuckStatus(duck);
   const [name, setName] = useState('');
@@ -173,8 +205,9 @@ function DuckPage({ id, devices }) {
       <span class="chip ${st ? (st.ok ? 'ok' : 'bad') : ''}">${st ? (st.ok ? 'Answering' : 'Not answering') : 'Checking…'}</span></div>
     ${st && !st.ok ? html`<div class="msg bad">${st.why}. Check the duck is on and on the same network, then try again.</div>` : null}
     <section class="panel"><h2>Open the duck's Studio</h2>
-      <p class="muted" style="margin:0">${inApp ? 'Opens in its own window. STOP ALL and Esc in that window stop the duck and every arm.' : 'Opens in a new browser tab.'}</p>
-      <div><button type="button" class="btn primary" onClick=${() => openDuck(duck)} data-armature-id="duck.open">Open ${duck.nickname}'s Studio</button></div></section>
+      <p class="muted" style="margin:0">${inApp ? 'Opens in its own window, with the duck\'s own E-STOP in its top bar. While it is open, the E-STOP here works too.' : 'Opens in a new browser tab. Its E-STOP is in its top bar.'}</p>
+      <div class="row"><button type="button" class="btn primary" onClick=${async () => { await openDuck(duck); refreshOpen(); }} data-armature-id="duck.open">${openIds.includes(duck.id) ? 'Show' : 'Open'} ${duck.nickname}'s Studio</button>
+        <${StopDuck} duck=${duck} open=${openIds.includes(duck.id)} /></div></section>
     <section class="panel"><h2>Nickname</h2>
       <form class="row" onSubmit=${rename}><div class="field"><label for="nick">Shown everywhere in Studio</label>
         <input id="nick" type="text" value=${name} maxlength="40" onInput=${(e) => setName(e.target.value)} /></div>
@@ -241,7 +274,8 @@ function Settings({ health }) {
     <section class="panel"><h2>About</h2>
       <div class="row"><span class="chip">Armature Studio ${health?.version || ''}</span><span class="chip">${inApp ? 'Desktop app' : 'Browser'}</span></div></section>
     <section class="panel"><h2>Safety</h2>
-      <p style="margin:0">STOP ALL (or Esc, unless a dialog is open) releases torque on every arm, so arms fall under their own weight, the Piper too, and sends the E-STOP to every open duck window. It stays on until you reset it, and nothing can move while it is on.</p>
+      <p style="margin:0">Each device has its own stop on its card and page: E-STOP for a duck (while its Studio is open here), and torque off for an arm, so it falls under its own weight, the Piper too.</p>
+      <p style="margin:0">To stop everything at once, press Esc (unless a dialog is open) or ⌘. (Ctrl+. on Windows and Linux). With two or more devices connected, a small Stop all also shows in the top bar. Stop all stays on until you reset it, and nothing can move while it is on. With nothing connected, there is nothing to stop.</p>
       <p style="margin:0" class="muted">Other computers on your network can watch Studio but never control it.</p></section>
   </main>`;
 }
@@ -254,6 +288,10 @@ function App() {
   const [health, setHealth] = useState(null);
   const [estop, setEstop] = useState(null);
   const [live, setLive] = useState(true);
+  const [openIds, refreshOpen] = useOpenDucks();
+  const connected = openIds.length + (estop?.devices || 0);   // open duck windows + arms with a live driver
+  const connectedRef = useRef(0);
+  connectedRef.current = connected;
   const loadDevices = useCallback(async () => { const r = await api('/api/devices'); if (r.ok) { setDevices(r); setEstop(r.estop); } }, []);
   useEffect(() => {
     loadDevices();
@@ -269,7 +307,7 @@ function App() {
   useEffect(() => {
     const key = (e) => {
       if (e.key !== 'Escape' || e.repeat) return;
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open]') || connectedRef.current === 0) return;
       e.preventDefault();
       stopAll('Esc');
     };
@@ -284,9 +322,9 @@ function App() {
   if (route === '/add') page = html`<${AddHardware} catalog=${catalog} />`;
   else if (route === '/logs') page = html`<${Logs} />`;
   else if (route === '/settings') page = html`<${Settings} health=${health} />`;
-  else if (duckId) page = html`<${DuckPage} id=${duckId} devices=${devices} />`;
-  else page = html`<${Home} devices=${devices} />`;
-  return html`<div class="shell"><${TopBar} crumb=${crumb} estop=${estop} live=${live} /><${Latched} estop=${estop} />
+  else if (duckId) page = html`<${DuckPage} id=${duckId} devices=${devices} openIds=${openIds} refreshOpen=${refreshOpen} />`;
+  else page = html`<${Home} devices=${devices} openIds=${openIds} />`;
+  return html`<div class="shell"><${TopBar} crumb=${crumb} estop=${estop} live=${live} connected=${connected} /><${Latched} estop=${estop} />
     <div class="body"><${Rail} route=${route} devices=${devices} />${page}</div></div>`;
 }
 
