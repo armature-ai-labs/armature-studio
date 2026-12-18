@@ -4,7 +4,7 @@ One desktop app for every robot and arm at [Armature AI Labs](https://github.com
 calibrate, operate, debug and read the logs of the microDuck, SO-101 arms, the AgileX Piper with the 7-DOF leader,
 Hiwonder SO-101 arms, and more as they arrive (SO-102, I2RT YAM).
 
-**Status: Phase 1.** The app shell, the local service, STOP ALL, the microDuck connection and signed releases.
+**Status: Phase 1.** The app shell, the local service, stopping, the microDuck connection and signed releases.
 Arms arrive in the next builds. Plan: [docs/architecture.md](docs/architecture.md).
 
 ## Download
@@ -15,9 +15,12 @@ opens normally.
 
 ## Safety
 
-- **STOP ALL** (the red button, Esc unless a dialog is open, or Armature Studio › STOP ALL, Cmd/Ctrl+.) stops
-  everything at once: torque off on every arm (arms fall under their own weight, the Piper too) and the E-STOP in
-  every open microDuck window. It stays on until you reset it, and nothing can move while it is on.
+- **Each device has its own stop** on its card and page: the E-STOP for a microDuck (while its Studio is open in
+  the app) and torque off for an arm (it falls under its own weight, the Piper too).
+- **Stop all** stops every connected device at once: Esc (unless a dialog is open), Cmd/Ctrl+. or Armature Studio ›
+  Stop All Hardware, and a small "Stop all" in the top bar while two or more devices are connected. It stays on
+  until you reset it, and nothing can move while it is on. With nothing connected there is nothing to stop, so it
+  does nothing.
 - Connecting never moves anything. Only a control that says it moves something does.
 - Other computers on the network can watch Studio but never control it. Commands must come from Studio's own
   window, or carry the app's secret token.
@@ -27,11 +30,11 @@ opens normally.
 ```
 Armature Studio.app (Tauri)
 ├── main window ── http://127.0.0.1:<port>/  ←  local service (Python, aiohttp), drives USB/CAN arms
-│                                               STOP ALL latch, device list, nicknames, one log
+│                                               stop-all latch, device list, nicknames, one log
 └── one window per microDuck ── http://<duck>:8000/   (the duck's own Studio: setup, IMU, gamepad, chat)
 ```
 
-- `app/`: the Tauri shell (Rust). Starts the service, opens duck windows, runs STOP ALL across all of them.
+- `app/`: the Tauri shell (Rust). Starts the service, opens duck windows, stops one device or all of them.
 - `service/`: the local service (`python -m armature_service`). Bundled as a signed folder build.
 - `ui/`: the app's screens (Preact + htm, no build step), served by the service.
 - The microDuck's Studio lives in [Armature-Duck-2.0](https://github.com/armature-ai-labs/Armature-Duck-2.0)

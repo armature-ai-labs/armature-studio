@@ -1,4 +1,4 @@
-"""Service tests: who may send commands, STOP ALL latching, ducks, logs. Run: python -m unittest discover -s tests"""
+"""Service tests: who may send commands, stop-all latching, ducks, logs. Run: python -m unittest discover -s tests"""
 import asyncio
 import json
 import tempfile
@@ -36,7 +36,7 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.app["estop"].latched)
 
     async def test_token_allows_command_from_other_origin(self):
-        r = await self.client.post("/api/estop", json={"source": "duck window"},
+        r = await self.client.post("/api/estop", json={"source": "duck window", "duck": [{"id": "d1", "ok": True}]},
                                    headers={"Origin": "http://duck-c4ef.local:8000", "X-Armature-Token": "secret"})
         self.assertEqual(r.status, 200)
         self.assertTrue(self.app["estop"].latched)
@@ -79,7 +79,15 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await r.json())["latched"])
         es.require_clear()
         logs = (await (await self.client.get("/api/logs")).json())["items"]
-        self.assertTrue(any("STOP ALL from Esc" in i["message"] for i in logs))
+        self.assertTrue(any("Stop all from Esc" in i["message"] for i in logs))
+
+    async def test_nothing_connected_does_not_latch(self):
+        r = await self.client.post("/api/estop", json={"source": "Esc"})
+        st = await r.json()
+        self.assertFalse(st["latched"])
+        self.assertTrue(st["nothing"])
+        logs = (await (await self.client.get("/api/logs")).json())["items"]
+        self.assertTrue(any("nothing to stop" in i["message"] for i in logs))
 
     async def test_duck_report_from_shell_is_recorded(self):
         r = await self.client.post("/api/estop", json={"source": "Esc", "duck": [{"id": "d1", "name": "Duck", "ok": True,

@@ -49,7 +49,9 @@ async def smoke(args):
                 h = await r.json()
             async with s.get(base + "/") as r:
                 page = await r.text()
-            async with s.post(base + "/api/estop", json={"source": "smoke"}) as r:
+            # As the app does it: report one stopped device, so the stop latches (with nothing connected it would not)
+            dev = [{"id": "smoke", "name": "Smoke test", "ok": True, "result": "stopped"}]
+            async with s.post(base + "/api/estop", json={"source": "smoke", "duck": dev}) as r:
                 st = await r.json()
         await runner.cleanup()
     ok = h.get("ok") and "Armature Studio" in page and st.get("latched")

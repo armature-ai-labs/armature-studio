@@ -2,7 +2,8 @@
 //
 // Starts the local service (service/armature_service, bundled as a signed folder build) on a free port with a
 // secret token, shows its page in the main window, opens each microDuck's own Studio in its own window, and
-// runs STOP ALL: the E-STOP in every duck window plus torque off on every arm (through the service).
+// stops hardware: one device at a time (each duck's E-STOP in its window), or all of it at once (Esc, the small
+// Stop all control and the menu): the E-STOP in every duck window plus torque off on every arm (through the service).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -14,9 +15,13 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::utils::config::BackgroundThrottlingPolicy;
+use tauri::window::Color;
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
 
 const DUCK_PORT: u16 = 8000;
+/// Painted before the page draws, so a window is never a blank grey rectangle (brand ink #111110).
+const BACKGROUND: Color = Color(17, 17, 16, 255);
 
 struct Service {
     child: Mutex<Option<Child>>,
@@ -85,20 +90,45 @@ fn post_service(port: u16, token: &str, path: &str, body: &serde_json::Value) ->
     serde_json::from_str(json).map_err(|e| format!("bad reply from the service: {e}"))
 }
 
-/// Press the duck's own E-STOP (its top-bar button, by its stable data-armature-id) in every open duck window.
+/// The duck's own E-STOP: its top-bar button, found by its stable data-armature-id.
+const PRESS_ESTOP: &str = "(function(){var b=document.querySelector('[data-armature-id=\"topbar.estop\"]');\
+    if(b&&!b.disabled){b.click();}})();";
+
+fn press_estop(label: &str, win: &tauri::WebviewWindow) -> serde_json::Value {
+    let ok = win.eval(PRESS_ESTOP).is_ok();
+    let name = win.title().unwrap_or_else(|_| "microDuck".into());
+    serde_json::json!({ "id": label, "name": name, "ok": ok,
+        "result": if ok { "E-STOP pressed in its window" } else { "window did not respond" } })
+}
+
+/// Press the E-STOP in every open duck window.
 fn stop_duck_windows(app: &AppHandle) -> Vec<serde_json::Value> {
-    const PRESS: &str = "(function(){var b=document.querySelector('[data-armature-id=\"topbar.estop\"]');\
-        if(b&&!b.disabled){b.click();}})();";
     app.webview_windows()
         .into_iter()
         .filter(|(label, _)| label.starts_with("duck-"))
-        .map(|(label, win)| {
-            let ok = win.eval(PRESS).is_ok();
-            let name = win.title().unwrap_or_else(|_| "microDuck".into());
-            serde_json::json!({ "id": label, "name": name, "ok": ok,
-                "result": if ok { "E-STOP pressed in its window" } else { "window did not respond" } })
-        })
+        .map(|(label, win)| press_estop(&label, &win))
         .collect()
+}
+
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 40 && id.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+/// Ducks whose Studio is open in a window here: the ones this app can stop.
+#[tauri::command]
+fn open_ducks(app: AppHandle) -> Vec<String> {
+    app.webview_windows().keys().filter_map(|l| l.strip_prefix("duck-").map(str::to_string)).collect()
+}
+
+/// Stop one duck: press the E-STOP in its window. Not a latch: the duck's own Studio shows its state.
+#[tauri::command]
+fn stop_duck(app: AppHandle, id: String) -> Result<serde_json::Value, String> {
+    if !valid_id(&id) {
+        return Err("Invalid duck".into());
+    }
+    let label = format!("duck-{id}");
+    let win = app.get_webview_window(&label).ok_or("This duck's Studio is not open in Armature Studio")?;
+    Ok(press_estop(&label, &win))
 }
 
 #[tauri::command]
@@ -112,7 +142,7 @@ fn stop_all(app: AppHandle, source: Option<String>) -> Result<serde_json::Value,
 #[tauri::command]
 fn open_duck(app: AppHandle, id: String, host: String, name: Option<String>) -> Result<(), String> {
     let host = host.trim().to_lowercase();
-    if !valid_host(&host) || id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric()) {
+    if !valid_host(&host) || !valid_id(&id) {
         return Err("Invalid duck".into());
     }
     let label = format!("duck-{id}");
@@ -123,7 +153,7 @@ fn open_duck(app: AppHandle, id: String, host: String, name: Option<String>) -> 
     }
     let url: tauri::Url = format!("http://{host}:{DUCK_PORT}/").parse().map_err(|e| format!("{e}"))?;
     let title = format!("{} · {host}", name.unwrap_or_else(|| "microDuck".into()));
-    // Runs on every page the duck serves in this window: Esc is STOP ALL here too (not while a dialog is open).
+    // Runs on every page the duck serves in this window: Esc stops all hardware here too (not while a dialog is open).
     let init = "window.__ARMATURE_DESKTOP__ = true;\
         window.addEventListener('keydown', function (e) {\
           if (e.key !== 'Escape' || e.repeat || document.querySelector('dialog[open]')) return;\
@@ -133,6 +163,8 @@ fn open_duck(app: AppHandle, id: String, host: String, name: Option<String>) -> 
         .title(title)
         .inner_size(1400.0, 900.0)
         .min_inner_size(960.0, 640.0)
+        .background_color(BACKGROUND)
+        .background_throttling(BackgroundThrottlingPolicy::Disabled) // keeps drawing, and E-STOP keeps working, while hidden
         .initialization_script(init)
         .build()
         .map_err(|e| e.to_string())?;
@@ -205,7 +237,7 @@ fn main() {
             }
         }))
         .manage(Service { child: Mutex::new(None), port: free_port(), token: random_token() })
-        .invoke_handler(tauri::generate_handler![stop_all, open_duck])
+        .invoke_handler(tauri::generate_handler![stop_all, stop_duck, open_ducks, open_duck])
         .on_window_event(|win, event| {
             // Closing the main window quits Studio: duck windows close and the service stops.
             if let tauri::WindowEvent::CloseRequested { .. } = event {
@@ -215,7 +247,7 @@ fn main() {
             }
         })
         .setup(|app| {
-            let stop = MenuItem::with_id(app, "stop-all", "STOP ALL", true, Some("CmdOrCtrl+."))?;
+            let stop = MenuItem::with_id(app, "stop-all", "Stop All Hardware", true, Some("CmdOrCtrl+."))?;
             let home = MenuItem::with_id(app, "home", "Home", true, Some("CmdOrCtrl+Shift+H"))?;
             let reload = MenuItem::with_id(app, "reload", "Reload", true, Some("CmdOrCtrl+R"))?;
             let app_menu = Submenu::with_items(app, "Armature Studio", true, &[
@@ -258,6 +290,10 @@ fn main() {
                 .title("Armature Studio")
                 .inner_size(1440.0, 920.0)
                 .min_inner_size(960.0, 640.0)
+                .background_color(BACKGROUND)
+                // Without this, macOS may not draw the page while the window is behind others or the app was
+                // opened without coming to the front, and the window stays an empty grey rectangle.
+                .background_throttling(BackgroundThrottlingPolicy::Disabled)
                 .initialization_script("window.__ARMATURE_DESKTOP__ = true;")
                 .build()?;
             if let Err(e) = start_service(app.handle()) {
