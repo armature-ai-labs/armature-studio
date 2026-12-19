@@ -4,6 +4,10 @@ One desktop app for every robot and arm at [Armature AI Labs](https://github.com
 calibrate, operate, debug and read the logs of the microDuck, SO-101 arms, the AgileX Piper with its 7-DOF leader,
 Hiwonder SO-101 arms, and, as they arrive, the SO-102 and the I2RT YAM. Mac, Windows and Linux.
 
+Where it is going: the control plane for robots (one way to see, run, stop and manage every robot, whatever bus it
+is on) and the place where customers own their robot models (record, evaluate and train on their own data, on
+their own machines, and decide when models change). The plan and its sources: [docs/architecture.md](docs/architecture.md).
+
 ## What it does today
 
 - **microDuck:** add a duck by its address (a read-only check first: nothing on the duck changes), give it a
@@ -18,7 +22,8 @@ Hiwonder SO-101 arms, and, as they arrive, the SO-102 and the I2RT YAM. Mac, Win
 - **Versions:** the version is at the bottom of the sidebar; Settings → About shows the build and what's new, and
   Studio tells you when a newer release is out.
 
-**Coming next:** SO-101 arms (USB discovery, nicknames, calibration, teleop, several pairs at once), then the Piper
+**Coming next:** one device model and robot description in the Rust core, starting with SO-101 arms (USB
+discovery, nicknames, calibration, teleop, several pairs at once), then the Piper
 with its 7-DOF leader and Hiwonder arms; a live 3D view (depth cameras fused into one point cloud, with the robot
 pose drawn in), camera calibration, recording LeRobot datasets, and YAM teleop. The plan and the decisions behind
 it: [docs/architecture.md](docs/architecture.md).
