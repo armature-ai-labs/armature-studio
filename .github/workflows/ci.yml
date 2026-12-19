@@ -36,6 +36,22 @@ jobs:
         shell: bash
         run: bash scripts/build_service.sh
 
+  core:
+    name: Rust core (tests and parity with lerobot_3d)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: core -> target
+      - name: Tests
+        working-directory: core
+        run: cargo test --locked --release
+      - name: Timing
+        working-directory: core
+        run: cargo run --locked --release --example bench
+
   ui:
     name: UI syntax
     runs-on: ubuntu-22.04
