@@ -1,0 +1,173 @@
+# microDuck (Armature-Duck-2.0): 15 Feetech HD-1910 servos and the bus IMU (ID 200) on one Feetech bus, driven by
+# the duck's own computer (Radxa Zero 3W, /dev/ttyS2). Studio talks to it over the network, so runtime is on_robot.
+# From the duck's Studio (software/studio/studio: commit.py, servo.py): joint order, IDs, zero 2048, direction -1
+# (verified on hardware for all 15 servos), limits in degrees converted to radians, HOME from robotd.
+id = "microduck"
+name = "microDuck"
+family = "open_duck_mini"
+role = "robot"
+runtime = "on_robot"
+
+[[bus]]
+name = "servo"
+kind = "feetech_sts"
+baud = 1000000
+
+[[joint]]
+name = "left_hip_yaw"
+bus = "servo"
+id = 20
+zero_ticks = 2048
+sign = -1
+min_rad = -0.436332
+max_rad = 0.523599
+
+[[joint]]
+name = "left_hip_roll"
+bus = "servo"
+id = 21
+zero_ticks = 2048
+sign = -1
+min_rad = -0.383972
+max_rad = 0.383972
+
+[[joint]]
+name = "left_hip_pitch"
+bus = "servo"
+id = 22
+zero_ticks = 2048
+sign = -1
+min_rad = -1.570796
+max_rad = 1.570796
+
+[[joint]]
+name = "left_knee"
+bus = "servo"
+id = 23
+zero_ticks = 2048
+sign = -1
+min_rad = -1.570796
+max_rad = 1.570796
+
+[[joint]]
+name = "left_ankle"
+bus = "servo"
+id = 24
+zero_ticks = 2048
+sign = -1
+min_rad = -1.22173
+max_rad = 1.22173
+
+[[joint]]
+name = "neck_pitch"
+bus = "servo"
+id = 30
+zero_ticks = 2048
+sign = -1
+min_rad = -1.570796
+max_rad = 1.22173
+
+[[joint]]
+name = "head_pitch"
+bus = "servo"
+id = 31
+zero_ticks = 2048
+sign = -1
+min_rad = -1.570796
+max_rad = 1.570796
+
+[[joint]]
+name = "head_yaw"
+bus = "servo"
+id = 32
+zero_ticks = 2048
+sign = -1
+min_rad = -2.96706
+max_rad = 2.96706
+
+[[joint]]
+name = "head_roll"
+bus = "servo"
+id = 33
+zero_ticks = 2048
+sign = -1
+min_rad = -0.349066
+max_rad = 0.349066
+
+[[joint]]
+name = "mouth"
+bus = "servo"
+id = 34
+zero_ticks = 2048
+sign = -1
+min_rad = -0.087266
+max_rad = 0.523599
+
+[[joint]]
+name = "right_hip_yaw"
+bus = "servo"
+id = 10
+zero_ticks = 2048
+sign = -1
+min_rad = -0.523599
+max_rad = 0.436332
+
+[[joint]]
+name = "right_hip_roll"
+bus = "servo"
+id = 11
+zero_ticks = 2048
+sign = -1
+min_rad = -0.383972
+max_rad = 0.383972
+
+[[joint]]
+name = "right_hip_pitch"
+bus = "servo"
+id = 12
+zero_ticks = 2048
+sign = -1
+min_rad = -1.570796
+max_rad = 1.570796
+
+[[joint]]
+name = "right_knee"
+bus = "servo"
+id = 13
+zero_ticks = 2048
+sign = -1
+min_rad = -1.570796
+max_rad = 1.570796
+
+[[joint]]
+name = "right_ankle"
+bus = "servo"
+id = 14
+zero_ticks = 2048
+sign = -1
+min_rad = -1.22173
+max_rad = 1.22173
+
+[[device]]
+name = "imu"
+kind = "imu"
+bus = "servo"
+id = 200
+model = "STM32G031 + LSM6DSV16X (IMU_TO_DXL)"
+
+[home]
+left_hip_yaw = 0.0
+left_hip_roll = -0.0873
+left_hip_pitch = -0.4579
+left_knee = -0.0049
+left_ankle = 0.453
+neck_pitch = 0.3491
+head_pitch = 0.3491
+head_yaw = 0.0
+head_roll = 0.0
+mouth = 0.0
+right_hip_yaw = 0.0
+right_hip_roll = 0.0873
+right_hip_pitch = 0.4579
+right_knee = 0.0049
+right_ankle = -0.453

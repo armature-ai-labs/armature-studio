@@ -1,0 +1,62 @@
+# SO-101 follower arm (LeRobot SO-ARM101): six Feetech STS3215 servos on one bus, IDs 1 to 6.
+# Joint names and limits from the SO-101 URDF (so101/so101_new_calib.urdf). Zero is the half turn (2047 ticks),
+# as after LeRobot-style calibration, which writes each servo's homing offset.
+id = "so101_follower"
+name = "SO-101 follower"
+family = "so101"
+role = "follower"
+runtime = "local"
+urdf = "so101/so101_new_calib.urdf"
+
+[[bus]]
+name = "arm"
+kind = "feetech_sts"
+baud = 1000000
+
+[[joint]]
+name = "shoulder_pan"
+bus = "arm"
+id = 1
+min_rad = -1.91986
+max_rad = 1.91986
+
+[[joint]]
+name = "shoulder_lift"
+bus = "arm"
+id = 2
+min_rad = -1.74533
+max_rad = 1.74533
+
+[[joint]]
+name = "elbow_flex"
+bus = "arm"
+id = 3
+min_rad = -1.69
+max_rad = 1.69
+
+[[joint]]
+name = "wrist_flex"
+bus = "arm"
+id = 4
+min_rad = -1.65806
+max_rad = 1.65806
+
+[[joint]]
+name = "wrist_roll"
+bus = "arm"
+id = 5
+min_rad = -2.74385
+max_rad = 2.84121
+
+[[joint]]
+name = "gripper"
+bus = "arm"
+id = 6
+min_rad = -0.174533
+max_rad = 1.74533
+
+[safety]
+# SO101 Studio: at most 60 ticks (about 5 degrees) per cycle, stale after 0.2 s, operator lost after 1 s.
+max_step_rad = 0.0920388
+stale_after_ms = 200
+operator_timeout_ms = 1000

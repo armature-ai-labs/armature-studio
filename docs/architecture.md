@@ -39,6 +39,10 @@
 
 ## Where it stands
 
+- **Started (step 1 of the order of work):** the robot runtime in `core/`: device model, clock, robot descriptions
+  (SO-101 follower and leader, microDuck), the Feetech driver, and the loop with its safety controller and flight
+  recorder, tested on a simulated bus. Next in step 1: run it on a real SO-101, then calibration, teleop and the
+  app's arm pages on top of it.
 - **Done:** the Tauri shell, the local service, stopping (per device and all), microDuck windows with their E-STOP,
   one log, versions and update check, signed and notarised macOS releases (v0.2.0), the Rust core's 3D pipeline and
   robot kinematics (no screen yet), and the Models page.

@@ -9,6 +9,12 @@ Release workflow with tag `vX.Y.Z` (see README).
 
 ## [Unreleased]
 
+### Added
+- The robot runtime in the Rust core (`armature-rt`), the first step of Studio as a control plane for robots: one
+  device model, one clock, robot descriptions (SO-101 follower and leader, microDuck), the Feetech servo driver, and
+  the control loop with its safety controller and flight recorder. Not in the app's screens yet.
+- `so101_probe`: a read-only check of an SO-101 arm (or the simulated bus) from the command line.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
