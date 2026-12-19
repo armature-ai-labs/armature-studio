@@ -18,9 +18,6 @@ Hiwonder SO-101 arms, and, as they arrive, the SO-102 and the I2RT YAM. Mac, Win
 - **Versions:** the version is at the bottom of the sidebar; Settings → About shows the build and what's new, and
   Studio tells you when a newer release is out.
 
-The current download, v0.2.0, has the microDuck, stopping and the log. Models and the version display are on
-`main` and come with the next release ([CHANGELOG.md](CHANGELOG.md), Unreleased).
-
 **Coming next:** SO-101 arms (USB discovery, nicknames, calibration, teleop, several pairs at once), then the Piper
 with its 7-DOF leader and Hiwonder arms; a live 3D view (depth cameras fused into one point cloud, with the robot
 pose drawn in), camera calibration, recording LeRobot datasets, and YAM teleop. The plan and the decisions behind
@@ -32,7 +29,7 @@ From [Releases](https://github.com/armature-ai-labs/armature-studio/releases): t
 `.msi` or `-setup.exe` for Windows, `.AppImage` or `.deb` for Linux. The Mac app is signed and notarised, so it
 opens normally. Windows builds are not code-signed yet: choose More info, then Run anyway.
 
-**Which version do I have?** From the next release on, it's at the bottom of the sidebar, and Settings → About shows the details:
+**Which version do I have?** It's at the bottom of the sidebar (`v0.3.0`), and Settings → About shows the details:
 release, pre-release or development build, the commit and build date, and what's in this version. Studio checks
 GitHub for a newer release when it starts (you can turn that off there) and shows a banner with what's new and a
 Download button. Every change is listed in [CHANGELOG.md](CHANGELOG.md).

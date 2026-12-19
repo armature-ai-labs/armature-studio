@@ -9,6 +9,8 @@ Release workflow with tag `vX.Y.Z` (see README).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
 ### Added
 - The version is shown at the bottom of the sidebar and in Settings → About, with the build's commit and date and
   whether it is a release, a pre-release or a development build.
