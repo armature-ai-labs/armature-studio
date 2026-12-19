@@ -162,6 +162,7 @@ function Rail({ route, devices, about, update }) {
       <span class="two"><span>${d.nickname}</span><small>Network · ${d.host}</small></span></a>`)}
     <a class="add" href="#/add" aria-current=${cur('/add')}>+ Add hardware</a>
     <span class="grow" style="min-height:24px"></span>
+    <a href="#/models" aria-current=${cur('/models')}>Models</a>
     <a href="#/logs" aria-current=${cur('/logs')}>Logs & debug</a>
     <a href="#/settings" aria-current=${cur('/settings')}>Settings</a>
     <a class="ver" href="#/settings" title="About this version" aria-label=${`Version ${about?.version || ''}${update?.available ? `, ${update.latest.version} is available` : ''}`}>
@@ -378,6 +379,135 @@ function Settings({ about, update, setUpdate, setAbout }) {
   </main>`;
 }
 
+// ---------- Models (Commutator) ----------
+// Which AI model handles a robot request, where it runs, and why. The router runs in the desktop app (Rust,
+// Commutator's routing core); API keys stay in the system keychain and never come back to this page.
+const WHERE = { onboard: 'On the robot', edge: 'Edge box', cloud: 'Cloud', browser: 'In the browser' };
+const INPUTS = [['rgb', 'Camera'], ['depth', 'Depth'], ['wrist_rgb', 'Wrist camera'], ['proprio', 'Joint states'], ['audio', 'Microphone'], ['lidar', 'Lidar']];
+const KIND_NAMES = { microduck: 'microDuck', so101: 'SO-101', piper_7dof: 'Piper', hiwonder_so101: 'Hiwonder SO-101', so102: 'SO-102', i2rt_yam: 'I2RT YAM' };
+
+function RouteResult({ res }) {
+  if (!res) return null;
+  if (res.error) return html`<div class="msg bad" role="alert">${res.error}</div>`;
+  if (res.task) {
+    return html`<section class="panel"><h2>Each stage of the task</h2>
+      ${res.task.stages.map((st) => html`<div class="stage"><h3>${st.stage}</h3><${OneRoute} r=${st.route ?? st} compact=${true} /></div>`)}</section>`;
+  }
+  return html`<section class="panel"><${OneRoute} r=${res.route} stopped=${res.stopped} /></section>`;
+}
+
+function OneRoute({ r, compact, stopped }) {
+  if (!r) return null;
+  const sig = r.signals || {};
+  const rejected = Object.entries(r.rejected || {});
+  return html`<div class="route">
+    <div class="pick"><span class="model">${r.model}</span>
+      <span class="chip">${WHERE[r.location] || r.location}</span>
+      <span class="chip">~${Math.round(r.est_latency_ms)} ms</span>
+      <span class="chip ${r.model === 'safety-controller' ? 'warn' : ''}">${r.decision.replaceAll('_', ' ')}</span></div>
+    ${stopped ? html`<p class="msg bad" style="margin:0">Stop is on, so every request goes to the safety controller. Reset it to try models.</p>` : null}
+    ${r.base_url ? html`<p class="muted mono" style="margin:0">${r.base_url}</p>` : null}
+    <div class="row sig">${['intent', 'horizon', 'safety', 'latency_tier'].filter((k) => sig[k]).map((k) => html`<span class="chip">${k.replace('_', ' ')}: ${sig[k]}</span>`)}</div>
+    ${compact ? null : html`
+      <h3>Fallbacks, in order</h3><p class="mono" style="margin:0">${(r.fallbacks || []).join('  →  ') || 'none'}</p>
+      ${r.ranked?.length ? html`<h3>Ranked</h3><table class="tbl"><thead><tr><th>Model</th><th>Where</th><th>Latency</th><th>Score</th></tr></thead>
+        <tbody>${r.ranked.map((c) => html`<tr><td>${c.model}</td><td>${WHERE[c.location] || c.location}</td><td>${Math.round(c.p50_latency_ms)} ms</td><td>${c.score.toFixed(3)}</td></tr>`)}</tbody></table>` : null}
+      ${rejected.length ? html`<h3>Ruled out</h3><table class="tbl"><tbody>${rejected.map(([m, why]) => html`<tr><td>${m}</td><td class="muted">${why}</td></tr>`)}</tbody></table>` : null}
+      ${Object.keys(r.guardrails || {}).length ? html`<h3>Guardrails</h3><p class="mono" style="margin:0">${JSON.stringify(r.guardrails)}</p>` : null}
+      ${r.trace?.length ? html`<details><summary>How it decided</summary><ol class="mono trace">${r.trace.map((t) => html`<li>${t}</li>`)}</ol></details>` : null}`}
+  </div>`;
+}
+
+function ProviderKey({ p, onChange }) {
+  const [key, setKey] = useState('');
+  const [msg, setMsg] = useState(null);
+  const save = async (e) => {
+    e.preventDefault();
+    try { await tauri.invoke('models_key_set', { provider: p.name, key }); setKey(''); setMsg(null); onChange(); } catch (err) { setMsg(String(err)); }
+  };
+  const clear = async () => { try { await tauri.invoke('models_key_clear', { provider: p.name }); onChange(); } catch (err) { setMsg(String(err)); } };
+  return html`<form class="row prov" onSubmit=${save}>
+    <div class="grow"><b>${p.label}</b> <span class="chip ${p.has_key ? 'ok' : ''}">${p.has_key ? 'Key saved' : 'No key'}</span>
+      <div class="muted mono small">Get one at ${p.console_url}</div></div>
+    <input type="password" autocomplete="off" spellcheck="false" placeholder=${p.has_key ? 'Replace key' : 'Paste API key'} aria-label=${`${p.label} API key`}
+      value=${key} onInput=${(e) => setKey(e.target.value)} />
+    <button class="btn" type="submit" disabled=${key.trim().length < 8}>Save</button>
+    ${p.has_key ? html`<button class="btn" type="button" onClick=${clear}>Remove</button>` : null}
+    ${msg ? html`<span class="bad" role="alert">${msg}</span>` : null}</form>`;
+}
+
+function ModelsPage({ devices, estop }) {
+  const [ov, setOv] = useState(null);
+  const [form, setForm] = useState({ target: 'kind:so101', instruction: 'pick up the red cup', inputs: ['rgb', 'proprio'], control_hz: '30', network: 'online', preference: 'balanced', humans_nearby: false, battery_pct: '' });
+  const [res, setRes] = useState(null);
+  const [check, setCheck] = useState(null);
+  const [showModels, setShowModels] = useState(false);
+  const load = useCallback(async () => { if (inApp) setOv(await tauri.invoke('models_overview')); }, []);
+  useEffect(() => { load(); }, [load]);
+  if (!inApp) {
+    return html`<main><h1>Models</h1><section class="panel"><h2>Open the desktop app</h2>
+      <p class="muted" style="margin:0">Model routing runs in the Armature Studio desktop app, so it can keep API keys in this computer's keychain. Open Armature Studio to use it.</p></section></main>`;
+  }
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const toggleInput = (id) => setForm({ ...form, inputs: form.inputs.includes(id) ? form.inputs.filter((x) => x !== id) : [...form.inputs, id] });
+  const ducks = devices?.ducks || [];
+  const run = async (task) => {
+    const [type, value] = form.target.split(':');
+    const kind = type === 'duck' ? 'microduck' : value;
+    const request = { instruction: form.instruction, observations: form.inputs, network: form.network, preference: form.preference, humans_nearby: form.humans_nearby };
+    if (form.control_hz) request.control_hz = Number(form.control_hz);
+    if (form.battery_pct !== '') request.battery_pct = Number(form.battery_pct);
+    try { setRes(await tauri.invoke('models_route', { request, kind, task })); } catch (err) { setRes({ error: String(err) }); }
+  };
+  const editConfig = async () => { try { const r = await tauri.invoke('models_config_edit'); setCheck({ note: r.created ? `Created ${r.path}. Edit it, then press Check.` : `Opened ${r.path}.` }); load(); } catch (err) { setCheck({ ok: false, error: String(err) }); } };
+  const checkConfig = async () => { setCheck(await tauri.invoke('models_config_check')); load(); };
+  const cfg = ov?.config;
+  return html`<main>
+    <div><h1>Models</h1>
+      <p class="lede">Which AI model handles a robot's request, where it runs, and why. Nothing is sent to any model yet: this shows the decision.</p></div>
+    ${estop?.latched ? html`<div class="msg bad" role="status">Stop is on: every request goes to the safety controller until you reset it.</div>` : null}
+    <section class="panel"><h2>Try a request</h2>
+      <form class="col" onSubmit=${(e) => { e.preventDefault(); run(false); }}>
+        <div class="row">
+          <div class="field" style="flex:0 1 240px"><label for="m-target">Robot</label>
+            <select id="m-target" value=${form.target} onChange=${set('target')}>
+              ${ducks.map((d) => html`<option value=${`duck:${d.id}`}>${d.nickname} (microDuck)</option>`)}
+              ${Object.entries(KIND_NAMES).map(([k, n]) => html`<option value=${`kind:${k}`}>Any ${n}</option>`)}</select></div>
+          <div class="field"><label for="m-instr">What should it do?</label>
+            <input id="m-instr" type="text" value=${form.instruction} maxlength="500" onInput=${set('instruction')} /></div></div>
+        <div class="row">${INPUTS.map(([id, name]) => html`<label class="check"><input type="checkbox" checked=${form.inputs.includes(id)} onChange=${() => toggleInput(id)} />${name}</label>`)}</div>
+        <div class="row">
+          <div class="field small-field"><label for="m-hz">Control rate (Hz)</label><input id="m-hz" type="text" inputmode="numeric" value=${form.control_hz} onInput=${set('control_hz')} /></div>
+          <div class="field small-field"><label for="m-net">Network</label><select id="m-net" value=${form.network} onChange=${set('network')}>
+            <option value="online">Online</option><option value="degraded">Degraded</option><option value="offline">Offline</option></select></div>
+          <div class="field small-field"><label for="m-pref">Prefer</label><select id="m-pref" value=${form.preference} onChange=${set('preference')}>
+            <option value="balanced">Balanced</option><option value="quality">Quality</option><option value="latency">Speed</option><option value="cost">Low cost</option></select></div>
+          <div class="field small-field"><label for="m-bat">Battery (%)</label><input id="m-bat" type="text" inputmode="numeric" placeholder="unknown" value=${form.battery_pct} onInput=${set('battery_pct')} /></div>
+          <label class="check"><input type="checkbox" checked=${form.humans_nearby} onChange=${set('humans_nearby')} />People nearby</label></div>
+        <div class="row"><button class="btn primary" type="submit">Route</button>
+          <button class="btn" type="button" onClick=${() => run(true)}>Route each stage (see, think, act)</button></div>
+      </form></section>
+    <${RouteResult} res=${res} />
+    <section class="panel"><h2>Cloud providers</h2>
+      <p class="muted" style="margin:0">Keys are kept in this computer's keychain and never shown again. Without a key, that provider's models are ruled out.</p>
+      ${(ov?.providers || []).map((p) => html`<${ProviderKey} p=${p} onChange=${load} />`)}</section>
+    <section class="panel"><div class="row"><h2 class="grow">Models (${ov?.models?.length ?? '…'})</h2>
+      <button class="btn" type="button" onClick=${() => setShowModels(!showModels)}>${showModels ? 'Hide' : 'Show all'}</button></div>
+      ${showModels ? html`<table class="tbl"><thead><tr><th>Model</th><th>Role</th><th>Where</th><th>Latency</th><th>Robots</th></tr></thead>
+        <tbody>${(ov?.models || []).map((m) => html`<tr title=${m.description}><td>${m.name}${m.provider ? html` <span class="muted">(${m.provider})</span>` : null}</td><td>${m.role}</td>
+          <td>${WHERE[m.location] || m.location}</td><td>${Math.round(m.p50_latency_ms)} ms</td><td class="muted">${(m.embodiments || []).join(', ')}</td></tr>`)}</tbody></table>` : null}
+      <h3>Studio robots</h3>
+      <p class="muted" style="margin:0">${(ov?.robots || []).map((r) => `${KIND_NAMES[r.kind]}: ${r.embodiment}${r.family ? ` (${r.family})` : ''}`).join(' · ')}</p></section>
+    <section class="panel"><h2>Routing config</h2>
+      <p style="margin:0">${cfg?.source?.kind === 'file' ? html`Using your file <span class="mono">${cfg.source.path}</span>` : "Using Commutator's built-in config."}</p>
+      ${cfg?.error ? html`<div class="msg bad">Your config file couldn't be used, so the built-in one is in use: ${cfg.error}</div>` : null}
+      <div class="row"><button class="btn" type="button" onClick=${editConfig}>${cfg?.source?.kind === 'file' ? 'Show config file' : 'Make an editable copy'}</button>
+        <button class="btn" type="button" onClick=${checkConfig}>Check config</button></div>
+      ${check ? html`<div class="msg ${check.error || check.ok === false ? 'bad' : 'ok'}" role="status">${check.note || (check.exists === false ? 'There is no config file yet: the built-in one is in use.' : check.ok ? `Your config is valid: ${check.models} models.` : check.error)}</div>` : null}
+      <p class="muted small" style="margin:0">Routing by Commutator ${ov?.commutator?.version} (${ov?.commutator?.rev}), Armature's open-source AI gateway for robots.</p></section>
+  </main>`;
+}
+
 // ---------- App ----------
 function App() {
   const route = useRoute();
@@ -417,11 +547,12 @@ function App() {
   }, []);
   const duckId = route.startsWith('/duck/') ? route.slice(6) : null;
   const duck = duckId && (devices?.ducks || []).find((d) => d.id === duckId);
-  const crumb = route === '/' ? 'Home' : route === '/add' ? 'Add hardware' : route === '/logs' ? 'Logs & debug'
+  const crumb = route === '/' ? 'Home' : route === '/add' ? 'Add hardware' : route === '/logs' ? 'Logs & debug' : route === '/models' ? 'Models'
     : route === '/settings' ? 'Settings' : duck ? `microDuck › ${duck.nickname}` : '';
   let page;
   if (route === '/add') page = html`<${AddHardware} catalog=${catalog} />`;
   else if (route === '/logs') page = html`<${Logs} />`;
+  else if (route === '/models') page = html`<${ModelsPage} devices=${devices} estop=${estop} />`;
   else if (route === '/settings') page = html`<${Settings} about=${about} update=${update} setUpdate=${setUpdate} setAbout=${setAbout} />`;
   else if (duckId) page = html`<${DuckPage} id=${duckId} devices=${devices} openIds=${openIds} refreshOpen=${refreshOpen} />`;
   else page = html`<${Home} devices=${devices} openIds=${openIds} about=${about} update=${update} />`;

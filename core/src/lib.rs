@@ -5,8 +5,11 @@
 //! - [`fuse`]: several aligned RGB-D cameras into one world-frame colored cloud, voxel downsampling
 //! - [`robot`]: URDF forward kinematics, visual meshes and per-link point samples
 //! - [`so101`]: LeRobot motor positions to SO-101 joint radians and back
+//!
+//! [`models`] picks the AI model for a robot request with the router of Commutator (Armature's AI gateway for robots).
 
 pub mod fuse;
+pub mod models;
 pub mod rgbd;
 pub mod robot;
 pub mod so101;
