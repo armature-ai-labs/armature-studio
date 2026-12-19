@@ -1,4 +1,4 @@
-"""Service tests: who may send commands, stop-all latching, ducks, logs. Run: python -m unittest discover -s tests"""
+"""Service tests: who may send commands, stop-all latching, ducks, logs, versions and updates. Run: python -m unittest discover -s tests"""
 import asyncio
 import json
 import tempfile
@@ -8,14 +8,29 @@ from unittest import mock
 
 from aiohttp.test_utils import TestClient, TestServer
 
+from armature_service import VERSION
 from armature_service import server as srv
+from armature_service import version as versions
 from armature_service.paths import default_ui_dir
+
+RELEASES = [
+    {"tag_name": "v99.0.0-beta.1", "prerelease": True, "draft": False, "html_url": "https://x/beta", "body": "beta"},
+    {"tag_name": "v99.0.0", "prerelease": False, "draft": False, "html_url": "https://x/99",
+     "body": "### Added\n- Big\n\n---\n\n**Download** the file for your computer below"},
+    {"tag_name": "v100.0.0", "prerelease": False, "draft": True},
+    {"tag_name": "v0.0.1", "prerelease": False, "draft": False},
+]
+
+
+async def fake_releases():
+    return RELEASES
 
 
 class ServiceTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.app = srv.make_app(self.tmp.name, default_ui_dir(), token="secret")
+        self.checker = versions.UpdateChecker(fetch=fake_releases)
+        self.app = srv.make_app(self.tmp.name, default_ui_dir(), token="secret", updates=self.checker)
         self.client = TestClient(TestServer(self.app))
         await self.client.start_server()
         self.base_origin = f"http://{self.client.host}:{self.client.port}"
@@ -23,6 +38,41 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.client.close()
         self.tmp.cleanup()
+
+    async def test_about_shows_version_build_and_whats_new(self):
+        a = await (await self.client.get("/api/about")).json()
+        self.assertEqual(a["version"], VERSION)
+        self.assertEqual(a["channel"], "development")   # running from a checkout
+        self.assertIn("### Added", a["whats_new"])       # this version's CHANGELOG section
+        self.assertTrue(a["settings"]["check_updates"])
+
+    async def test_update_check_finds_the_newest_release(self):
+        r = await self.client.post("/api/updates/check")
+        u = (await r.json())["update"]
+        self.assertTrue(u["available"])
+        self.assertEqual(u["latest"]["version"], "99.0.0")   # the release beats its own beta; drafts are skipped
+        self.assertEqual(u["latest"]["notes"], "### Added\n- Big")  # download instructions cut off
+        self.assertIsNone(u["error"])
+        cached = await (await self.client.get("/api/updates")).json()
+        self.assertEqual(cached["update"]["latest"]["tag"], "v99.0.0")
+        logs = (await (await self.client.get("/api/logs")).json())["items"]
+        self.assertTrue(any("99.0.0 is available" in i["message"] for i in logs))
+
+    async def test_update_check_offline_says_so(self):
+        async def offline():
+            raise OSError("no network")
+        self.checker.fetch = offline
+        u = (await (await self.client.post("/api/updates/check")).json())["update"]
+        self.assertFalse(u["available"])
+        self.assertIn("Couldn't reach GitHub", u["error"])
+
+    async def test_settings_turn_update_checks_off(self):
+        r = await self.client.patch("/api/settings", json={"check_updates": False})
+        self.assertFalse((await r.json())["check_updates"])
+        r = await self.client.patch("/api/settings", json={"check_updates": "yes"})
+        self.assertEqual(r.status, 400)
+        r = await self.client.patch("/api/settings", json={"check_updates": True}, headers={"Origin": "http://evil.example"})
+        self.assertEqual(r.status, 403)
 
     async def test_health_and_page(self):
         r = await self.client.get("/api/health")
@@ -151,3 +201,23 @@ class HostCheck(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VersionOrder(unittest.TestCase):
+    def test_semantic_version_order(self):
+        order = ["0.2.0", "0.2.1", "0.3.0-alpha", "0.3.0-alpha.1", "0.3.0-alpha.beta", "0.3.0-beta.2",
+                 "0.3.0-beta.11", "0.3.0-rc.1", "0.3.0", "1.0.0"]
+        for a, b in zip(order, order[1:]):
+            self.assertTrue(versions.newer(b, a), f"{b} > {a}")
+            self.assertFalse(versions.newer(a, b), f"{a} < {b}")
+        self.assertFalse(versions.newer("0.3.0", "0.3.0"))
+        self.assertFalse(versions.newer("junk", "0.1.0"))
+
+    def test_release_builds_ignore_pre_releases(self):
+        build = {"commit": "abc", "tag": "v1.0.0"}
+        with mock.patch.object(versions, "BUILD", build), mock.patch.object(versions, "VERSION", "1.0.0"):
+            self.assertEqual(versions.channel("1.0.0"), "release")
+            self.assertEqual(versions.channel("1.0.0-beta.1"), "pre-release")
+            self.assertEqual(versions.channel("1.0.0", {"commit": "abc", "tag": None}), "development")
+            latest = versions.pick_latest([RELEASES[0], RELEASES[3]], current="1.0.0")
+            self.assertEqual(latest["version"], "0.0.1")   # the beta is skipped for a release build

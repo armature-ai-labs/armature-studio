@@ -17,6 +17,7 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 
 from . import VERSION, catalog
+from . import version as versions
 from .ducks import Ducks, probe
 from .estop import EStop
 from .logbook import Logbook
@@ -32,9 +33,36 @@ def _loopback(request):
         return False
 
 
-def make_app(data_dir, ui_dir, token=None, port=0, lan=False):
+class Settings:
+    """Small per-user settings file (settings.json in the data folder)."""
+
+    DEFAULTS = {"check_updates": True}
+
+    def __init__(self, path):
+        self.path = Path(path)
+        try:
+            saved = json.loads(self.path.read_text())
+        except (OSError, ValueError):
+            saved = {}
+        self.values = {k: saved.get(k, v) for k, v in self.DEFAULTS.items()}
+
+    def update(self, changes):
+        for k, v in changes.items():
+            if k not in self.DEFAULTS or type(v) is not type(self.DEFAULTS[k]):
+                raise ValueError(f"Unknown or invalid setting: {k}")
+            self.values[k] = v
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.values, indent=2))
+        os.replace(tmp, self.path)
+        return self.values
+
+
+def make_app(data_dir, ui_dir, token=None, port=0, lan=False, updates=None, changelog=None):
     data_dir = Path(data_dir)
     log = Logbook(data_dir / "studio-log.jsonl")
+    settings = Settings(data_dir / "settings.json")
+    updates = updates or versions.UpdateChecker()
+    changelog = Path(changelog) if changelog else Path(ui_dir).resolve().parent / "CHANGELOG.md"
     estop = EStop(log)
     ducks = Ducks(data_dir / "ducks.json", log)
     sockets = set()
@@ -71,7 +99,37 @@ def make_app(data_dir, ui_dir, token=None, port=0, lan=False):
                 pass
 
     async def health(request):
-        return web.json_response({"ok": True, "service": "armature-studio", "version": VERSION, "pid": os.getpid()})
+        return web.json_response({"ok": True, "service": "armature-studio", "version": VERSION,
+                                  "channel": versions.channel(), "pid": os.getpid()})
+
+    async def about(request):
+        return web.json_response({"ok": True, **versions.about(changelog), "settings": settings.values})
+
+    async def settings_get(request):
+        return web.json_response({"ok": True, **settings.values})
+
+    async def settings_patch(request):
+        try:
+            values = settings.update(await request.json())
+        except (ValueError, TypeError, AttributeError) as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=400)
+        return web.json_response({"ok": True, **values})
+
+    async def run_update_check(force):
+        before = (updates.last or {}).get("available")
+        r = await updates.check(force=force)
+        if r["available"] and not before:
+            log.add(f"Armature Studio {r['latest']['version']} is available (you have {VERSION})", source="updates")
+        await broadcast({"type": "update", "update": r})
+        return r
+
+    async def updates_get(request):
+        """The last update check (no network call)."""
+        return web.json_response({"ok": True, "update": updates.last, "enabled": settings.values["check_updates"]})
+
+    async def updates_check(request):
+        """Check GitHub now (a command, so only Studio itself can make this computer reach out)."""
+        return web.json_response({"ok": True, "update": await run_update_check(force=True)})
 
     async def get_catalog(request):
         return web.json_response({"ok": True, "kinds": catalog.KINDS})
@@ -193,14 +251,29 @@ def make_app(data_dir, ui_dir, token=None, port=0, lan=False):
         return web.FileResponse(Path(ui_dir) / "index.html", headers={"Cache-Control": "no-store"})
 
     async def on_startup(app):
-        log.add(f"Armature Studio service {VERSION} started", source="service")
+        a = versions.about()
+        build = ", ".join(x for x in (a["channel"], a["commit"] and f"commit {a['commit']}", a["built"] and f"built {a['built']}") if x)
+        log.add(f"Armature Studio service {VERSION} started ({build})", source="service")
+        if settings.values["check_updates"]:
+            app["update_task"] = asyncio.create_task(run_update_check(force=False))
 
     app = web.Application(middlewares=[guard], client_max_size=1 << 20)
     app["log"], app["estop"], app["ducks"], app["port"] = log, estop, ducks, request_port
+    async def on_cleanup(app):
+        task = app.get("update_task")
+        if task and not task.done():
+            task.cancel()
+
     app.on_startup.append(on_startup)
+    app.on_cleanup.append(on_cleanup)
     r = app.router
     r.add_get("/", index)
     r.add_get("/api/health", health)
+    r.add_get("/api/about", about)
+    r.add_get("/api/settings", settings_get)
+    r.add_patch("/api/settings", settings_patch)
+    r.add_get("/api/updates", updates_get)
+    r.add_post("/api/updates/check", updates_check)
     r.add_get("/api/catalog", get_catalog)
     r.add_get("/api/devices", devices)
     r.add_post("/api/ducks/probe", duck_probe)

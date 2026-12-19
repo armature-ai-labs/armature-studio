@@ -1,7 +1,9 @@
 name: Release
 
 # Builds Armature Studio for macOS (Apple silicon), Windows and Linux and attaches the installers to a GitHub
-# release. Push a tag vX.Y.Z whose version matches app/src-tauri/tauri.conf.json, or run it from the Actions tab.
+# release. Push a tag vX.Y.Z whose version matches the app's (python3 scripts/version.py), or run it from the
+# Actions tab. The release notes are that version's CHANGELOG.md section. X.Y.Z is published as a normal release
+# (and becomes "latest"); X.Y.Z-beta.N and other suffixed versions as pre-releases.
 #
 # macOS: the bundled service is built as a folder and every binary in it is signed (hardened runtime, secure
 # timestamp); the app is signed with the team's Developer ID, notarised with an App Store Connect API key and
@@ -15,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to create or update (its version must match tauri.conf.json)"
+        description: "Release tag to create or update, vX.Y.Z (must match: python3 scripts/version.py)"
         required: true
         default: "v0.2.0"
   push:
@@ -31,6 +33,8 @@ concurrency:
 
 env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  # Stamped into the build (Settings > About): marks it as a release build, not a development one.
+  ARMATURE_RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
   release:
@@ -38,33 +42,41 @@ jobs:
     runs-on: ubuntu-22.04
     outputs:
       version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v4
       - id: v
-        name: Tag version matches the app
+        name: Tag matches the version everywhere, and CHANGELOG has its notes
         run: |
-          app=$(python3 -c "import json;print(json.load(open('app/src-tauri/tauri.conf.json'))['version'])")
-          svc=$(python3 -c "import re;print(re.search(r'VERSION = \"(.+)\"', open('service/armature_service/__init__.py').read()).group(1))")
-          [ "${TAG#v}" = "$app" ] || { echo "::error::tag $TAG does not match tauri.conf.json version $app"; exit 1; }
-          [ "$svc" = "$app" ] || { echo "::error::service version $svc differs from the app's $app"; exit 1; }
-          echo "version=$app" >> "$GITHUB_OUTPUT"
-      - name: Create the release if it does not exist
+          python3 scripts/version.py check --tag "$TAG"
+          v="${TAG#v}"
+          python3 scripts/version.py notes "$v" > changes.md || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          case "$v" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT";; *) echo "prerelease=false" >> "$GITHUB_OUTPUT";; esac
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.v.outputs.prerelease }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 && exit 0
-          cat > notes.md <<'NOTES'
-          Armature Studio: one app for every robot and arm.
-
-          Download the file for your computer below:
+          { cat changes.md; echo; echo "---"; echo; } > notes.md
+          cat >> notes.md <<'NOTES'
+          **Download** the file for your computer below:
           - Mac with Apple chip (M1 and later): the `aarch64.dmg`
           - Windows: the `.msi` or `-setup.exe`
           - Linux: the `.AppImage` or `.deb`
 
           The Mac app is signed with Armature's Developer ID and notarised by Apple, so it opens normally.
           Windows builds are not code-signed yet: choose More info, then Run anyway.
+
+          Armature Studio checks for new versions when it starts and shows what's new in Settings → About.
           NOTES
-          gh release create "$TAG" --target "${GITHUB_SHA}" --title "Armature Studio $TAG" --notes-file notes.md --prerelease
+          if [ "$PRERELEASE" = "true" ]; then flags=(--prerelease); else flags=(--latest); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "Armature Studio $TAG" --notes-file notes.md "${flags[@]}" \
+              $([ "$PRERELEASE" = "true" ] || echo "--prerelease=false")
+          else
+            gh release create "$TAG" --target "${GITHUB_SHA}" --title "Armature Studio $TAG" --notes-file notes.md "${flags[@]}"
+          fi
 
   macos:
     name: macOS (Apple silicon), signed and notarised
@@ -219,5 +231,5 @@ jobs:
           projectPath: app
           tagName: ${{ env.TAG }}
           releaseName: "Armature Studio ${{ env.TAG }}"
-          prerelease: true
+          prerelease: ${{ needs.release.outputs.prerelease == 'true' }}
           args: "--config src-tauri/tauri.release.conf.json"
