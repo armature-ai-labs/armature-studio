@@ -28,6 +28,7 @@
     ],
     "macOS": {
       "minimumSystemVersion": "12.0"
-    }
+    },
+    "longDescription": "Armature Studio: set up, calibrate, operate and debug Armature AI Labs' robots and arms (microDuck, SO-101, AgileX Piper, Hiwonder SO-101, I2RT YAM) from one app, with per-device stop and stop all, one log, and model routing by Commutator."
   }
 }
