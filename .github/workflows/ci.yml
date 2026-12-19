@@ -45,6 +45,8 @@ jobs:
         with:
           node-version: "20"
       - run: node --check ui/app.js
+      - name: Versions agree everywhere
+        run: python3 scripts/version.py check
 
   shell:
     name: desktop shell compiles

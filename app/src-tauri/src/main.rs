@@ -114,6 +114,40 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 40 && id.chars().all(|c| c.is_ascii_alphanumeric())
 }
 
+/// This app's version and the commit it was built from (set by build.rs).
+#[tauri::command]
+fn app_info() -> serde_json::Value {
+    serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "commit": option_env!("ARMATURE_COMMIT") })
+}
+
+/// Open Armature Studio's releases page in the default browser: one release by its tag, or the list. Only this
+/// repository's own page, built here; the page never hands over a URL.
+#[tauri::command]
+fn open_releases(app: AppHandle, tag: Option<String>) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    const RELEASES: &str = "https://github.com/armature-ai-labs/armature-studio/releases";
+    let url = match tag {
+        Some(t) if valid_tag(&t) => format!("{RELEASES}/tag/{t}"),
+        Some(_) => return Err("Not a release tag".into()),
+        None => RELEASES.to_string(),
+    };
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+fn valid_tag(t: &str) -> bool {
+    let rest = t.strip_prefix('v').unwrap_or("");
+    let (core, pre) = match rest.split_once('-') {
+        Some((_, "")) => return false,
+        Some(parts) => parts,
+        None => (rest, ""),
+    };
+    let parts: Vec<&str> = core.split('.').collect();
+    parts.len() == 3
+        && parts.iter().all(|p| !p.is_empty() && p.len() <= 5 && p.chars().all(|c| c.is_ascii_digit()))
+        && pre.len() <= 40
+        && pre.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+}
+
 /// Ducks whose Studio is open in a window here: the ones this app can stop.
 #[tauri::command]
 fn open_ducks(app: AppHandle) -> Vec<String> {
@@ -230,6 +264,7 @@ fn stop_service(app: &AppHandle) {
 
 fn main() {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.unminimize();
@@ -237,7 +272,7 @@ fn main() {
             }
         }))
         .manage(Service { child: Mutex::new(None), port: free_port(), token: random_token() })
-        .invoke_handler(tauri::generate_handler![stop_all, stop_duck, open_ducks, open_duck])
+        .invoke_handler(tauri::generate_handler![stop_all, stop_duck, open_ducks, open_duck, app_info, open_releases])
         .on_window_event(|win, event| {
             // Closing the main window quits Studio: duck windows close and the service stops.
             if let tauri::WindowEvent::CloseRequested { .. } = event {
@@ -311,4 +346,17 @@ fn main() {
             stop_service(handle);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn release_tags() {
+        for ok in ["v0.2.0", "v1.10.3", "v0.3.0-beta.1", "v2.0.0-rc.2"] {
+            assert!(super::valid_tag(ok), "{ok}");
+        }
+        for bad in ["0.2.0", "v0.2", "v0.2.0/../../x", "v0.2.0?x=1", "va.b.c", "v1.2.3-", ""] {
+            assert!(!super::valid_tag(bad), "{bad}");
+        }
+    }
 }

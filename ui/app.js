@@ -60,6 +60,57 @@ async function stopDuck(duck) {
   return r;
 }
 
+// ---------- Versions and updates ----------
+const CHANNEL = { release: 'Release', 'pre-release': 'Pre-release', development: 'Development build' };
+
+function openRelease(update, releasesUrl) {
+  const tag = update?.tag || null;
+  if (tauri) return tauri.invoke('open_releases', { tag }).catch(() => {});
+  window.open(update?.url || releasesUrl || 'https://github.com/armature-ai-labs/armature-studio/releases', '_blank', 'noopener');
+  return undefined;
+}
+
+function shortDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// Release notes are CHANGELOG markdown: ### headings, "- " bullets (wrapped lines continue them), `code`.
+function Notes({ text }) {
+  if (!text) return null;
+  const inline = (t) => t.replace(/\*\*/g, '').split(/(`[^`]+`)/).map((p) => (p.startsWith('`') && p.endsWith('`') ? html`<code>${p.slice(1, -1)}</code>` : p));
+  const blocks = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trimEnd();
+    if (!line.trim()) { blocks.push({ kind: 'gap' }); continue; }
+    if (line.startsWith('### ')) blocks.push({ kind: 'h', text: line.slice(4) });
+    else if (/^\s*[-*] /.test(line)) blocks.push({ kind: 'li', text: line.replace(/^\s*[-*] /, '') });
+    else if (/^\s+/.test(line) && blocks.length && blocks[blocks.length - 1].kind === 'li') blocks[blocks.length - 1].text += ` ${line.trim()}`;
+    else blocks.push({ kind: 'p', text: line });
+  }
+  const out = [];
+  let list = null;
+  for (const b of blocks) {
+    if (b.kind === 'li') { (list ||= []).push(html`<li>${inline(b.text)}</li>`); continue; }
+    if (list) { out.push(html`<ul>${list}</ul>`); list = null; }
+    if (b.kind === 'h') out.push(html`<h3>${b.text}</h3>`);
+    if (b.kind === 'p') out.push(html`<p>${inline(b.text)}</p>`);
+  }
+  if (list) out.push(html`<ul>${list}</ul>`);
+  return html`<div class="notes">${out}</div>`;
+}
+
+function UpdateBanner({ update, about }) {
+  if (!update?.available) return null;
+  const l = update.latest;
+  return html`<section class="panel update" role="status">
+    <div class="row"><div class="grow"><h2>Armature Studio ${l.version} is available</h2>
+      <p class="muted" style="margin:0">You have ${about?.version || update.current}. ${l.prerelease ? 'It is a pre-release. ' : ''}Released ${shortDate(l.published)}.</p></div>
+      <a class="btn" href="#/settings">What's new</a>
+      <button type="button" class="btn primary" onClick=${() => openRelease(l, about?.releases_url)}>Download</button></div></section>`;
+}
+
 function useEvents(onEvent) {
   const ref = useRef(onEvent);
   ref.current = onEvent;
@@ -99,7 +150,7 @@ function Latched({ estop }) {
   </div>`;
 }
 
-function Rail({ route, devices }) {
+function Rail({ route, devices, about, update }) {
   const cur = (p) => (route === p ? 'page' : undefined);
   const ducks = devices?.ducks || [];
   return html`<nav class="rail" aria-label="Hardware">
@@ -113,13 +164,17 @@ function Rail({ route, devices }) {
     <span class="grow" style="min-height:24px"></span>
     <a href="#/logs" aria-current=${cur('/logs')}>Logs & debug</a>
     <a href="#/settings" aria-current=${cur('/settings')}>Settings</a>
+    <a class="ver" href="#/settings" title="About this version" aria-label=${`Version ${about?.version || ''}${update?.available ? `, ${update.latest.version} is available` : ''}`}>
+      <span>v${about?.version || '…'}${about && about.channel !== 'release' ? html` <small>${about.channel === 'development' ? 'dev' : 'pre'}</small>` : null}</span>
+      ${update?.available ? html`<span class="upd">${update.latest.version} available</span>` : null}</a>
   </nav>`;
 }
 
 // ---------- Pages ----------
-function Home({ devices, openIds }) {
+function Home({ devices, openIds, about, update }) {
   const ducks = devices?.ducks || [];
   return html`<main>
+    <${UpdateBanner} update=${update} about=${about} />
     <div class="row" style="align-items:flex-end">
       <div class="grow"><h1>Your hardware</h1>
         <p class="lede">Every robot and arm this computer can reach, and where each one is in its setup.</p></div>
@@ -174,7 +229,7 @@ function DuckCard({ duck, open }) {
   return html`<article class="panel">
     <div class="row"><div class="grow"><h2>${duck.nickname}</h2><div class="muted">microDuck · Studio runs on the duck</div></div>
       <span class="chip ${st ? (st.ok ? 'ok' : 'bad') : ''}">${st ? (st.ok ? 'Answering' : 'Not answering') : 'Checking…'}</span></div>
-    <div class="row"><span class="chip">${duck.host}</span>${open ? html`<span class="chip ok">Studio open</span>` : null}</div>
+    <div class="row"><span class="chip">${duck.host}</span>${st?.version ? html`<span class="chip" title="The duck's Studio version">Studio ${st.version}</span>` : null}${open ? html`<span class="chip ok">Studio open</span>` : null}</div>
     <div class="row"><span class="grow muted">${st && !st.ok ? st.why : 'Setup, calibration, chat and logs are in the duck\'s own Studio.'}</span>
       <${StopDuck} duck=${duck} open=${open} /><a class="btn primary" href=${`#/duck/${duck.id}`}>Open</a></div>
   </article>`;
@@ -201,7 +256,7 @@ function DuckPage({ id, devices, openIds, refreshOpen }) {
   };
   return html`<main>
     <div class="row"><div class="grow"><h1>${duck.nickname}</h1>
-      <p class="lede">microDuck at ${duck.host}. Its Studio runs on the duck: servos, IMU setup, gamepad, actions, models, logs and the chat. It works the same in a browser.</p></div>
+      <p class="lede">microDuck at ${duck.host}${st?.version ? `, running Studio ${st.version}` : ''}. Its Studio runs on the duck: servos, IMU setup, gamepad, actions, models, logs and the chat. It works the same in a browser.</p></div>
       <span class="chip ${st ? (st.ok ? 'ok' : 'bad') : ''}">${st ? (st.ok ? 'Answering' : 'Not answering') : 'Checking…'}</span></div>
     ${st && !st.ok ? html`<div class="msg bad">${st.why}. Check the duck is on and on the same network, then try again.</div>` : null}
     <section class="panel"><h2>Open the duck's Studio</h2>
@@ -268,11 +323,54 @@ function Logs() {
   </main>`;
 }
 
-function Settings({ health }) {
+function About({ about, update, setUpdate, setAbout }) {
+  const [shell, setShell] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (tauri) tauri.invoke('app_info').then(setShell).catch(() => {}); }, []);
+  if (!about) return html`<section class="panel"><h2>About</h2><p class="muted">Loading…</p></section>`;
+  const check = async () => {
+    setBusy(true);
+    const r = await api('/api/updates/check', {});
+    setBusy(false);
+    if (r.ok) setUpdate(r.update);
+  };
+  const toggle = async (e) => {
+    const r = await api('/api/settings', { check_updates: e.target.checked }, 'PATCH');
+    if (r.ok) setAbout({ ...about, settings: { check_updates: r.check_updates } });
+  };
+  const mismatch = shell && shell.version !== about.version;
+  const l = update?.latest;
+  return html`<section class="panel"><h2>About</h2>
+      <div class="row"><span class="chip big">Armature Studio ${about.version}</span>
+        <span class="chip ${about.channel === 'release' ? 'ok' : ''}">${CHANNEL[about.channel] || about.channel}</span>
+        <span class="chip">${inApp ? 'Desktop app' : 'Browser'}</span></div>
+      <dl class="facts">
+        ${about.tag ? html`<dt>Release</dt><dd><a href=${`${about.releases_url}/tag/${about.tag}`} onClick=${(e) => { e.preventDefault(); openRelease({ tag: about.tag, url: `${about.releases_url}/tag/${about.tag}` }, about.releases_url); }}>${about.tag}</a></dd>` : null}
+        <dt>Build</dt><dd class="mono">${about.commit ? `commit ${about.commit}` : 'commit unknown'}${about.built ? ` · built ${shortDate(about.built)}` : ''}</dd>
+        ${shell ? html`<dt>Desktop app</dt><dd class="mono">${shell.version}${shell.commit ? ` · commit ${shell.commit}` : ''}</dd>` : null}
+      </dl>
+      ${mismatch ? html`<div class="msg bad">The desktop app (${shell.version}) and its service (${about.version}) are different versions. Reinstall Armature Studio from the releases page.</div>` : null}
+      <h3>Updates</h3>
+      <div class="row">
+        <span class="grow ${update?.error ? 'bad' : 'muted'}" role="status">${busy ? 'Checking GitHub…' : update?.error ? update.error
+          : update?.available ? `Armature Studio ${l.version} is available${l.prerelease ? ' (pre-release)' : ''}, released ${shortDate(l.published)}.`
+          : update ? `You have the latest version. Checked ${new Date(update.checked_at * 1000).toLocaleTimeString()}.` : 'Not checked yet.'}</span>
+        <button type="button" class="btn" disabled=${busy} onClick=${check}>Check for updates</button>
+        ${update?.available ? html`<button type="button" class="btn primary" onClick=${() => openRelease(l, about.releases_url)}>Download ${l.version}</button>` : null}
+        <button type="button" class="btn" onClick=${() => openRelease(null, about.releases_url)}>All releases</button></div>
+      <label class="check"><input type="checkbox" checked=${about.settings?.check_updates} onChange=${toggle} />
+        Check for a new version when Studio starts. It asks GitHub for the list of releases; nothing else is sent.</label>
+      ${update?.available && l.notes ? html`<h3>What's new in ${l.version}</h3><${Notes} text=${l.notes} />` : null}
+      ${about.unreleased ? html`<h3>Not released yet (in this development build)</h3><${Notes} text=${about.unreleased} />` : null}
+      <h3>${about.whats_new ? `What's in ${about.version}` : 'Release notes'}</h3>
+      ${about.whats_new ? html`<${Notes} text=${about.whats_new} />` : html`<p class="muted">No notes for this version.</p>`}
+    </section>`;
+}
+
+function Settings({ about, update, setUpdate, setAbout }) {
   return html`<main>
     <div><h1>Settings</h1></div>
-    <section class="panel"><h2>About</h2>
-      <div class="row"><span class="chip">Armature Studio ${health?.version || ''}</span><span class="chip">${inApp ? 'Desktop app' : 'Browser'}</span></div></section>
+    <${About} about=${about} update=${update} setUpdate=${setUpdate} setAbout=${setAbout} />
     <section class="panel"><h2>Safety</h2>
       <p style="margin:0">Each device has its own stop on its card and page: E-STOP for a duck (while its Studio is open here), and torque off for an arm, so it falls under its own weight, the Piper too.</p>
       <p style="margin:0">To stop everything at once, press Esc (unless a dialog is open) or ⌘. (Ctrl+. on Windows and Linux). With two or more devices connected, a small Stop all also shows in the top bar. Stop all stays on until you reset it, and nothing can move while it is on. With nothing connected, there is nothing to stop.</p>
@@ -285,7 +383,8 @@ function App() {
   const route = useRoute();
   const [devices, setDevices] = useState(null);
   const [catalog, setCatalog] = useState(null);
-  const [health, setHealth] = useState(null);
+  const [about, setAbout] = useState(null);
+  const [update, setUpdate] = useState(null);
   const [estop, setEstop] = useState(null);
   const [live, setLive] = useState(true);
   const [openIds, refreshOpen] = useOpenDucks();
@@ -296,13 +395,15 @@ function App() {
   useEffect(() => {
     loadDevices();
     api('/api/catalog').then((r) => r.ok && setCatalog(r.kinds));
-    api('/api/health').then((r) => r.ok && setHealth(r));
+    api('/api/about').then((r) => r.ok && setAbout(r));
+    api('/api/updates').then((r) => r.ok && r.update && setUpdate(r.update));
   }, [loadDevices]);
   useEvents((m) => {
     if (m.type === 'hello') { setLive(true); setEstop(m.estop); loadDevices(); }
     if (m.type === 'down') setLive(false);
     if (m.type === 'estop') setEstop(m.estop);
     if (m.type === 'devices') loadDevices();
+    if (m.type === 'update') setUpdate(m.update);
   });
   useEffect(() => {
     const key = (e) => {
@@ -321,11 +422,11 @@ function App() {
   let page;
   if (route === '/add') page = html`<${AddHardware} catalog=${catalog} />`;
   else if (route === '/logs') page = html`<${Logs} />`;
-  else if (route === '/settings') page = html`<${Settings} health=${health} />`;
+  else if (route === '/settings') page = html`<${Settings} about=${about} update=${update} setUpdate=${setUpdate} setAbout=${setAbout} />`;
   else if (duckId) page = html`<${DuckPage} id=${duckId} devices=${devices} openIds=${openIds} refreshOpen=${refreshOpen} />`;
-  else page = html`<${Home} devices=${devices} openIds=${openIds} />`;
+  else page = html`<${Home} devices=${devices} openIds=${openIds} about=${about} update=${update} />`;
   return html`<div class="shell"><${TopBar} crumb=${crumb} estop=${estop} live=${live} connected=${connected} /><${Latched} estop=${estop} />
-    <div class="body"><${Rail} route=${route} devices=${devices} />${page}</div></div>`;
+    <div class="body"><${Rail} route=${route} devices=${devices} about=${about} update=${update} />${page}</div></div>`;
 }
 
 render(html`<${App} />`, document.getElementById('app'));

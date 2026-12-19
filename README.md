@@ -13,6 +13,11 @@ From [Releases](https://github.com/armature-ai-labs/armature-studio/releases): t
 `.msi` or `-setup.exe` for Windows, `.AppImage` or `.deb` for Linux. The Mac app is signed and notarised, so it
 opens normally.
 
+**Which version do I have?** It's at the bottom of the sidebar (`v0.2.0`), and Settings → About shows the details:
+release, pre-release or development build, the commit and build date, and what's in this version. Studio checks
+GitHub for a newer release when it starts (you can turn that off there) and shows a banner with what's new and a
+Download button. Every change is listed in [CHANGELOG.md](CHANGELOG.md).
+
 ## Safety
 
 - **Each device has its own stop** on its card and page: the E-STOP for a microDuck (while its Studio is open in
@@ -61,8 +66,21 @@ the app bundle copies the service without its symlinks, and Apple rejects the co
 
 ## Releasing
 
-Push a tag `vX.Y.Z` that matches `app/src-tauri/tauri.conf.json` and `service/armature_service/__init__.py`, or
-run **Actions → Release**. The Mac build is signed with the team's Developer ID, notarised and stapled; the job
+Versions are semantic, `MAJOR.MINOR.PATCH`: a plain version (`0.3.0`) is published as a normal release and becomes
+the latest; one with a suffix (`0.3.0-beta.1`) as a pre-release. The version lives in seven files, which
+`scripts/version.py` keeps in step (CI fails if they differ):
+
+1. While working, add each change under **Unreleased** in `CHANGELOG.md` (Added, Changed, Fixed).
+2. To release, run `python3 scripts/version.py set 0.3.0`. It writes the version everywhere and turns Unreleased
+   into `## [0.3.0] - <today>`. Commit and merge that.
+3. Run **Actions → Release** with tag `v0.3.0` (or push the tag). The workflow checks the tag against every
+   version file, uses that CHANGELOG section as the release notes, builds every platform, and stamps the release
+   tag, commit and build date into the app (Settings → About).
+
+`python3 scripts/version.py` shows the version in each file; `python3 scripts/version.py notes 0.3.0` prints the
+notes a release will get.
+
+The Mac build is signed with the team's Developer ID, notarised and stapled; the job
 fails unless Apple answers "Accepted". It needs seven repository secrets, which you set yourself from a Mac with the
 certificate in its keychain (each script asks with hidden input):
 

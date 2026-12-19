@@ -7,9 +7,23 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 python -m pip install --quiet -r service/requirements.txt "pyinstaller>=6.10"
 rm -rf service/dist service/build
+
+# Build info shown in Settings > About and written to the log: the commit, when it was built, and the release tag
+# when the Release workflow builds it (ARMATURE_RELEASE_TAG). Without a tag it is a local build.
+commit=$(git rev-parse --short=10 "${GITHUB_SHA:-HEAD}" 2>/dev/null || echo "")
+built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+python - "$commit" "$built" "${ARMATURE_RELEASE_TAG:-}" > service/armature_service/_build.py <<'PY'
+import sys
+commit, built, tag = sys.argv[1:4]
+print("# Written by scripts/build_service.sh; not in git.")
+print(f"BUILD = {{'commit': {commit or None!r}, 'built': {built!r}, 'tag': {tag or None!r}, "
+      f"'source': {'release' if tag else 'local build'!r}}}")
+PY
+trap 'rm -f service/armature_service/_build.py' EXIT
+
 python -m PyInstaller --noconfirm --clean --onedir --name armature-service \
   --distpath service/dist --workpath service/build --specpath service/build \
-  --paths service --collect-submodules aiohttp --exclude-module pkg_resources --exclude-module setuptools \
+  --paths service --hidden-import armature_service._build --collect-submodules aiohttp --exclude-module pkg_resources --exclude-module setuptools \
   --exclude-module tkinter service/run_service.py
 out=service/dist/armature-service
 exe="$out/armature-service"; [ -f "$exe.exe" ] && exe="$exe.exe"

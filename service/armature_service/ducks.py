@@ -79,6 +79,7 @@ async def probe(host, timeout=3.0):
                     except ValueError:
                         data = {}
                     return {"ok": True, "url": f"http://{host}:{PORT}/", "duck": data.get("duck"),
+                            "version": data.get("version") if isinstance(data.get("version"), str) else None,
                             "signed_in": bool(data.get("authenticated") or data.get("ok"))}
                 return {"ok": False, "why": f"{host}:{PORT} answered, but not as Armature Studio"}
     except aiohttp.ClientConnectorDNSError:

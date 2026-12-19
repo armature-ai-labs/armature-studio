@@ -2,7 +2,8 @@
   "bundle": {
     "resources": {
       "../../service/dist/armature-service/": "armature-service/",
-      "../../ui/": "ui/"
+      "../../ui/": "ui/",
+      "../../CHANGELOG.md": "CHANGELOG.md"
     }
   }
 }

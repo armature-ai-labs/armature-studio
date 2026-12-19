@@ -16,6 +16,11 @@ from aiohttp import web
 from . import VERSION
 from .paths import data_dir, default_ui_dir
 from .server import make_app
+from .version import UpdateChecker
+
+
+async def _no_releases():
+    return []  # the smoke test never reaches out to GitHub
 
 
 def free_port():
@@ -39,7 +44,7 @@ async def smoke(args):
     import aiohttp
     port = free_port()
     with tempfile.TemporaryDirectory() as d:
-        app = make_app(d, ui_dir(args.ui), token="smoke", port=port)
+        app = make_app(d, ui_dir(args.ui), token="smoke", port=port, updates=UpdateChecker(fetch=_no_releases))
         runner = web.AppRunner(app)
         await runner.setup()
         await web.TCPSite(runner, "127.0.0.1", port).start()
