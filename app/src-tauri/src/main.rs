@@ -6,6 +6,8 @@
 // Stop all control and the menu): the E-STOP in every duck window plus torque off on every arm (through the service).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod models;
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -23,10 +25,10 @@ const DUCK_PORT: u16 = 8000;
 /// Painted before the page draws, so a window is never a blank grey rectangle (brand ink #111110).
 const BACKGROUND: Color = Color(17, 17, 16, 255);
 
-struct Service {
+pub(crate) struct Service {
     child: Mutex<Option<Child>>,
-    port: u16,
-    token: String,
+    pub(crate) port: u16,
+    pub(crate) token: String,
 }
 
 fn random_token() -> String {
@@ -74,13 +76,14 @@ fn service_command(app: &AppHandle, port: u16, token: &str) -> Result<Command, S
 }
 
 /// POST a JSON body to the local service with the app's token. Plain HTTP/1.0 over loopback, no extra crates.
-fn post_service(port: u16, token: &str, path: &str, body: &serde_json::Value) -> Result<serde_json::Value, String> {
+/// One HTTP/1.0 request to the local service, with the app's token. GET when there is no body.
+pub(crate) fn service_request(port: u16, token: &str, method: &str, path: &str, body: Option<&serde_json::Value>) -> Result<serde_json::Value, String> {
     let mut s = TcpStream::connect_timeout(&format!("127.0.0.1:{port}").parse().unwrap(), Duration::from_secs(2))
         .map_err(|e| e.to_string())?;
     s.set_read_timeout(Some(Duration::from_secs(6))).ok();
-    let data = body.to_string();
+    let data = body.map(|b| b.to_string()).unwrap_or_default();
     let req = format!(
-        "POST {path} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nX-Armature-Token: {token}\r\nContent-Length: {}\r\n\r\n{data}",
+        "{method} {path} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nContent-Type: application/json\r\nX-Armature-Token: {token}\r\nContent-Length: {}\r\n\r\n{data}",
         data.len()
     );
     s.write_all(req.as_bytes()).map_err(|e| e.to_string())?;
@@ -88,6 +91,10 @@ fn post_service(port: u16, token: &str, path: &str, body: &serde_json::Value) ->
     s.take(1 << 20).read_to_string(&mut buf).map_err(|e| e.to_string())?;
     let json = buf.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("");
     serde_json::from_str(json).map_err(|e| format!("bad reply from the service: {e}"))
+}
+
+fn post_service(port: u16, token: &str, path: &str, body: &serde_json::Value) -> Result<serde_json::Value, String> {
+    service_request(port, token, "POST", path, Some(body))
 }
 
 /// The duck's own E-STOP: its top-bar button, found by its stable data-armature-id.
@@ -272,7 +279,11 @@ fn main() {
             }
         }))
         .manage(Service { child: Mutex::new(None), port: free_port(), token: random_token() })
-        .invoke_handler(tauri::generate_handler![stop_all, stop_duck, open_ducks, open_duck, app_info, open_releases])
+        .invoke_handler(tauri::generate_handler![
+            stop_all, stop_duck, open_ducks, open_duck, app_info, open_releases,
+            models::models_overview, models::models_route, models::models_key_set, models::models_key_clear,
+            models::models_config_edit, models::models_config_check
+        ])
         .on_window_event(|win, event| {
             // Closing the main window quits Studio: duck windows close and the service stops.
             if let tauri::WindowEvent::CloseRequested { .. } = event {

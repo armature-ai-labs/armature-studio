@@ -42,6 +42,9 @@ Armature Studio.app (Tauri)
 - `app/`: the Tauri shell (Rust). Starts the service, opens duck windows, stops one device or all of them.
 - `service/`: the local service (`python -m armature_service`). Bundled as a signed folder build.
 - `ui/`: the app's screens (Preact + htm, no build step), served by the service.
+- `core/`: the Rust core (`armature-core`), linked into the app: the 3D pipeline and robot kinematics from
+  lerobot_3d, and model routing with [Commutator](https://github.com/armature-ai-labs/commutator)'s router
+  (the Models page). Commutator stays its own project; Studio uses it as a library pinned to a commit.
 - The microDuck's Studio lives in [Armature-Duck-2.0](https://github.com/armature-ai-labs/Armature-Duck-2.0)
   (`software/studio`) and runs on the duck. It works in a browser too.
 

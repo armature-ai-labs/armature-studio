@@ -12,7 +12,10 @@ fn main() {
     // Declare the app's own commands so each window's capability can allow exactly the ones it needs.
     tauri_build::try_build(
         tauri_build::Attributes::new()
-            .app_manifest(tauri_build::AppManifest::new().commands(&["stop_all", "stop_duck", "open_ducks", "open_duck", "app_info", "open_releases"])),
+            .app_manifest(tauri_build::AppManifest::new().commands(&[
+                "stop_all", "stop_duck", "open_ducks", "open_duck", "app_info", "open_releases",
+                "models_overview", "models_route", "models_key_set", "models_key_clear", "models_config_edit", "models_config_check",
+            ])),
     )
     .expect("failed to run tauri-build");
 }

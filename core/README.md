@@ -9,6 +9,13 @@ The fast path of Armature Studio, in Rust: cameras, 3D and robots. The 3D parts 
 | `fuse` | Aligned RGB-D cameras into one world-frame colored cloud; voxel downsampling | `get_fused_point_cloud` (Open3D) |
 | `robot` | URDF forward kinematics, visual meshes, per-link point samples | `RobotState` (urchin, Open3D) |
 | `so101` | LeRobot motor positions to SO-101 joint radians and back | `RobotState` calibration |
+| `models` | Which AI model handles a robot request, where it runs and why | [Commutator](https://github.com/armature-ai-labs/commutator)'s router, as a library |
+
+`models` uses Commutator (Armature's open-source AI gateway for robots) pinned to a commit in `Cargo.toml`. It adds
+Studio's robot types, Studio's stop state (stop on: everything goes to `safety-controller`), which providers have an
+API key, and a per-user config (`<data>/commutator/router.yaml`, falling back to the built-in one if broken). Try it:
+`cargo run --example route -- "pick up the red cup" so101`. To move to a newer Commutator, change the `rev` in
+`Cargo.toml` and `COMMUTATOR_REV` in `src/models.rs`, then run the tests.
 
 `assets/` holds the SO-101 and I2RT YAM station URDFs and meshes (MIT, see the licence files there).
 

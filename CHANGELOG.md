@@ -15,6 +15,11 @@ Release workflow with tag `vX.Y.Z` (see README).
 - Update check: Armature Studio looks for a newer release on GitHub when it starts (you can turn this off in
   Settings) and shows what's new, with a link to download it.
 - Each microDuck's Studio version is shown on its card and page.
+- Models page (desktop app): which AI model would handle a robot's request, where it runs (on the robot, an edge
+  box, the cloud or the browser), the expected latency, the fallback chain and why each other model was ruled out.
+  Routing by Commutator, Armature's open-source AI gateway for robots, built in as a library. While Stop is on,
+  every request goes to the safety controller. Cloud API keys are kept in the system keychain. Your own routing
+  config can be created, edited and checked from the page.
 
 ## [0.2.0] - 2026-12-18
 
