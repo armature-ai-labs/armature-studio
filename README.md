@@ -1,5 +1,7 @@
 # Armature Studio
 
+> **Moved.** Armature Studio now lives in the Geas repo, in [`apps/geas`](https://github.com/armature-ai-labs/geas/tree/main/apps/geas), with its full history, and is becoming the one Geas desktop app. This repo is archived (read-only). The 0.3.x installers stay on this repo's [releases page](https://github.com/armature-ai-labs/armature-studio/releases) until the first Geas app release. New issues and changes: [armature-ai-labs/geas](https://github.com/armature-ai-labs/geas).
+
 One desktop app for every robot and arm at [Armature AI Labs](https://github.com/armature-ai-labs): set up,
 calibrate, operate, debug and read the logs of the microDuck, SO-101 arms, the AgileX Piper with its 7-DOF leader,
 Hiwonder SO-101 arms, and, as they arrive, the SO-102 and the I2RT YAM. Mac, Windows and Linux.
